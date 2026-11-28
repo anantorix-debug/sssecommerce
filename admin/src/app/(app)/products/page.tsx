@@ -1,12 +1,13 @@
 'use client';
 
-import { Box, Plus, Search, Star } from 'lucide-react';
+import { Box, Download, Plus, Search, Star, Upload } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useCan } from '@/components/staff';
-import { Badge, Button, Card, ErrorBox, FilterTabs, Input, Loading, Modal, PageHeader, Pager, Select, StatusBadge, Table, useToast } from '@/components/ui';
+import { Badge, Button, Card, ErrorBox, FilterTabs, Input, Loading, Modal, PageHeader, Pager, Select, StatusBadge, Table, btn, useToast } from '@/components/ui';
 import { api, date, inr, message, useApi } from '@/lib/api';
+import { BulkBar, ImportProducts, type Scope } from './BulkTools';
 
 interface Row {
   id: string;
@@ -32,13 +33,26 @@ export default function ProductsPage() {
   const [q, setQ] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
-  const { data, error } = useApi<{ items: Row[]; page: number; pageCount: number; total: number }>(`/products?page=${page}${status ? `&status=${status}` : ''}${search ? `&q=${encodeURIComponent(search)}` : ''}`);
+  const query = `${status ? `&status=${status}` : ''}${search ? `&q=${encodeURIComponent(search)}` : ''}`;
+  const { data, error, reload } = useApi<{ items: Row[]; page: number; pageCount: number; total: number }>(`/products?page=${page}${query}`);
   const { data: categories } = useApi<{ id: string; name: string; parentId: string | null }[]>('/categories');
   const [creating, setCreating] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [draft, setDraft] = useState({ name: '', categoryId: '' });
   const [busy, setBusy] = useState(false);
+  // Ticked products on this page, or "every product matching the filter".
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [allMatching, setAllMatching] = useState(false);
+  const clearSelection = () => { setSelected(new Set()); setAllMatching(false); };
+  const refilter = (fn: () => void) => { fn(); setPage(1); clearSelection(); };
 
   const catOptions = (categories ?? []).flatMap((c) => (c.parentId ? [] : [c, ...(categories ?? []).filter((x) => x.parentId === c.id)])).map((c) => ({ value: c.id, label: c.parentId ? `— ${c.name}` : c.name }));
+  const editable = can('catalog.write');
+  const pageIds = data?.items.map((r) => r.id) ?? [];
+  const pageAll = pageIds.length > 0 && pageIds.every((x) => selected.has(x));
+  const scope: Scope = allMatching ? { filter: { ...(status ? { status } : {}), ...(search ? { q: search } : {}) } } : { ids: [...selected] };
+  const count = allMatching ? data?.total ?? 0 : selected.size;
+  const toggle = (rowId: string) => setSelected((s) => { const n = new Set(s); if (n.has(rowId)) n.delete(rowId); else n.add(rowId); setAllMatching(false); return n; });
 
   return (
     <>
@@ -46,22 +60,37 @@ export default function ProductsPage() {
         title="Products"
         description="Everything in the catalogue. Drafts are hidden from the store until published."
         actions={
-          can('catalog.write') && (
-            <Button variant="primary" onClick={() => setCreating(true)}>
-              <Plus className="h-4 w-4" /> New product
-            </Button>
-          )
+          <>
+            <a href={`/api/admin/product-bulk/export.csv?${query.slice(1)}`} className={btn('secondary')}>
+              <Download className="h-4 w-4" /> Export CSV
+            </a>
+            {editable && (
+              <>
+                <Button onClick={() => setImporting(true)}><Upload className="h-4 w-4" /> Import CSV</Button>
+                <Button variant="primary" onClick={() => setCreating(true)}>
+                  <Plus className="h-4 w-4" /> New product
+                </Button>
+              </>
+            )}
+          </>
         }
       />
       <div className="mb-4">
-        <FilterTabs value={status} onChange={(v) => { setStatus(v); setPage(1); }} options={[{ value: '', label: 'All' }, { value: 'ACTIVE', label: 'Live' }, { value: 'DRAFT', label: 'Drafts' }, { value: 'ARCHIVED', label: 'Archived' }]} />
+        <FilterTabs value={status} onChange={(v) => refilter(() => setStatus(v))} options={[{ value: '', label: 'All' }, { value: 'ACTIVE', label: 'Live' }, { value: 'DRAFT', label: 'Drafts' }, { value: 'ARCHIVED', label: 'Archived' }]} />
       </div>
       <Card padded={false}>
-        <form className="relative border-b border-line p-4" onSubmit={(e) => { e.preventDefault(); setPage(1); setSearch(q); }}>
+        <form className="relative border-b border-line p-4" onSubmit={(e) => { e.preventDefault(); refilter(() => setSearch(q)); }}>
           <Search className="pointer-events-none absolute left-7 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Product name or SKU" aria-label="Search products" className="h-10 w-full max-w-md rounded-lg border border-line-strong pl-9 pr-3 text-[0.86rem]" />
         </form>
         <ErrorBox message={error} />
+        {editable && count > 0 && <BulkBar scope={scope} count={count} categories={catOptions} onDone={() => { clearSelection(); void reload(); }} onClear={clearSelection} />}
+        {editable && pageAll && !allMatching && data && data.total > pageIds.length && (
+          <div className="border-b border-line px-4 py-2 text-[0.8rem] text-muted">
+            All {pageIds.length} on this page are selected.{' '}
+            <button className="font-medium text-accent hover:underline" onClick={() => setAllMatching(true)}>Select all {data.total} matching products</button>
+          </div>
+        )}
         {!data ? (
           <Loading />
         ) : (
@@ -70,6 +99,14 @@ export default function ProductsPage() {
               rows={data.items}
               rowHref={(r) => `/products/${r.id}`}
               columns={[
+                ...(editable
+                  ? [{
+                      key: 'sel',
+                      className: 'w-10',
+                      label: <input type="checkbox" aria-label="Select all on this page" className="h-4 w-4 accent-accent" checked={pageAll || allMatching} onChange={() => { setAllMatching(false); setSelected(pageAll ? new Set() : new Set(pageIds)); }} />,
+                      render: (r: Row) => <input type="checkbox" aria-label={`Select ${r.name}`} className="h-4 w-4 accent-accent" checked={allMatching || selected.has(r.id)} onChange={() => toggle(r.id)} />,
+                    }]
+                  : []),
                 {
                   key: 'p',
                   label: 'Product',
@@ -92,10 +129,11 @@ export default function ProductsPage() {
               ]}
               empty={<p className="p-10 text-center text-muted">No products match.</p>}
             />
-            <Pager page={data.page} pageCount={data.pageCount} total={data.total} onPage={setPage} />
+            <Pager page={data.page} pageCount={data.pageCount} total={data.total} onPage={(p) => { setPage(p); if (!allMatching) setSelected(new Set()); }} />
           </>
         )}
       </Card>
+      <ImportProducts open={importing} onClose={() => setImporting(false)} onDone={() => void reload()} />
       <Modal
         open={creating}
         onClose={() => setCreating(false)}

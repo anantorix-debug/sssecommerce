@@ -8,6 +8,7 @@ import { AdminAuthController } from './admin/admin-auth.controller';
 import { AdminCatalogController } from './admin/admin-catalog.controller';
 import { AdminMediaInventoryController } from './admin/admin-media-inventory.controller';
 import { AdminOpsController } from './admin/admin-ops.controller';
+import { AdminProductBulkController } from './admin/admin-product-bulk.controller';
 import { AdminOrdersController } from './admin/admin-orders.controller';
 import { AdminSystemController } from './admin/admin-system.controller';
 import { CartController } from './cart/cart.controller';
@@ -95,6 +96,7 @@ export const SERVICES = [
     WebhookController,
     AdminAuthController,
     AdminCatalogController,
+    AdminProductBulkController,
     AdminMediaInventoryController,
     AdminMediaImportsController,
     AdminOrdersController,

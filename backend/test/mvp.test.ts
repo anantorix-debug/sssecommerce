@@ -25,7 +25,7 @@ const PIN = '560038';
 class Client {
   cookies = new Map<string, string>();
   async req<T = any>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
-    const res = await fetch(`${API}${path}`, {
+    const send = () => fetch(`${API}${path}`, {
       method,
       headers: {
         'X-Requested-With': 'fetch',
@@ -35,6 +35,9 @@ class Client {
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
+    // After a slow test the API may already have closed the idle keep-alive connection (5 s).
+    // Repeat a GET once on a fresh connection; never repeat anything that changes data.
+    const res = await send().catch((err) => (method === 'GET' && err instanceof TypeError ? send() : Promise.reject(err)));
     for (const c of res.headers.getSetCookie()) {
       const [pair] = c.split(';');
       const [k, v] = pair.split('=');
@@ -121,6 +124,14 @@ before(async () => {
   // so without resetting cart/pincode/catalog a second run inside the same minute hits 429 and fails.
   const prefixes = ['otpRequest', 'loginIp', 'otpVerify', 'placeOrder', 'reviewSubmit', 'returnRequest', 'staffLogin', 'slotBooking', 'cart:', 'pincode:', 'catalog:', 'search:'];
   await prisma.rateLimit.deleteMany({ where: { OR: prefixes.map((p) => ({ key: { startsWith: p } })) } });
+  // Every run places real orders, which use up development stock. Top up the products these
+  // tests buy so a run never depends on what earlier runs left behind.
+  const blr = await prisma.location.findFirstOrThrow({ where: { city: 'Bengaluru' } });
+  const used = await prisma.variant.findMany({ where: { product: { slug: { in: ['kalash-glass-vase-set', 'sahyadri-chesterfield-sofa', 'diya-table-lamp', 'mysore-side-table'] } } }, select: { id: true } });
+  for (const v of used) {
+    await prisma.inventoryLevel.upsert({ where: { variantId_locationId: { variantId: v.id, locationId: blr.id } }, update: {}, create: { variantId: v.id, locationId: blr.id } });
+    await prisma.$executeRaw`UPDATE "InventoryLevel" SET "onHand" = GREATEST("onHand", "reserved" + 20) WHERE "variantId" = ${v.id} AND "locationId" = ${blr.id}`;
+  }
   await ensureQaStaff();
   const admin = await staffClient();
   const s = (await admin.req('GET', '/admin/settings')).data;
@@ -287,6 +298,9 @@ describe('order lifecycle, invoice, review and return', () => {
   let variantId = '';
 
   before(async () => {
+    // These customers keep their cart between runs; an interrupted run could leave items behind
+    // that would end up in this order.
+    await prisma.cartItem.deleteMany({ where: { cart: { user: { email: { in: ['priya@example.com', 'arjun@example.com'] } } } } });
     assert.equal((await priya.req('POST', '/store/auth/login', { email: 'priya@example.com', password: 'Customer-2026' })).status, 201);
     assert.equal((await arjun.req('POST', '/store/auth/login', { email: 'arjun@example.com', password: 'Customer-2026' })).status, 201);
     staff = await staffClient();

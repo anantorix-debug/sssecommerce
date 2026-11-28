@@ -8,11 +8,15 @@ export class RevalidateService {
 
   tags(tags: string[]) {
     if (!config.REVALIDATE_URL || !tags.length) return;
-    fetch(config.REVALIDATE_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-internal-secret': config.INTERNAL_SECRET },
-      body: JSON.stringify({ tags: [...new Set(tags)] }),
-      signal: AbortSignal.timeout(5000),
-    }).catch((err) => this.logger.warn(`Storefront refresh failed: ${err.message}`));
+    const unique = [...new Set(tags)];
+    // The storefront accepts 50 tags per request; bulk changes can touch thousands of products.
+    for (let i = 0; i < unique.length; i += 50) {
+      fetch(config.REVALIDATE_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-internal-secret': config.INTERNAL_SECRET },
+        body: JSON.stringify({ tags: unique.slice(i, i + 50) }),
+        signal: AbortSignal.timeout(5000),
+      }).catch((err) => this.logger.warn(`Storefront refresh failed: ${err.message}`));
+    }
   }
 }

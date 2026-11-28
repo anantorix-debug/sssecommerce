@@ -11,6 +11,7 @@ import { id, zv } from '../common/zod';
 import { mediaUrl, toImg } from '../catalog/cards';
 import { RevalidateService } from '../content/revalidate.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { publishProblems } from './publishable';
 import { slugify, uniqueSlug } from './slug';
 
 const money = z.number().int().min(0);
@@ -320,14 +321,7 @@ export class AdminCatalogController {
   }
 
   private async assertPublishable(body: ProductInput) {
-    const problems: string[] = [];
-    if (body.description.length < 40) problems.push('Write a description of at least 40 characters.');
-    if (!body.variants.some((v) => v.active)) problems.push('At least one variant must be active.');
-    const images = body.media.filter((m) => ['GALLERY', 'LIFESTYLE', 'DETAIL', 'DIMENSION'].includes(m.role));
-    if (!images.length) problems.push('Add at least one image.');
-    const assets = await this.prisma.mediaAsset.findMany({ where: { id: { in: body.media.map((m) => m.mediaId) } } });
-    if (assets.some((a) => a.kind === 'IMAGE' && !a.altText?.trim())) problems.push('Every image needs alt text before publishing.');
-    if (body.media.some((m) => m.role === 'MODEL_3D') && !body.media.some((m) => m.role === 'MODEL_POSTER')) problems.push('Add a poster image for the 3D model.');
+    const problems = await publishProblems(this.prisma, body);
     if (problems.length) throw unprocessable('NOT_PUBLISHABLE', 'This product is not ready to publish.', problems.map((message) => ({ path: 'status', message })));
   }
 
