@@ -1,7 +1,7 @@
 'use client';
 
 import clsx from 'clsx';
-import { Hammer, Heart, MapPin, Menu, Phone, Search, ShoppingBag, User } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Hammer, Heart, MapPin, Menu, Phone, Search, ShoppingBag, User } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -255,11 +255,65 @@ function CategoryRow({ nav, pathname, menu, onHover, onLeaveItem }: { nav: Navig
     setBar(el ? { left: el.offsetLeft + 14, width: el.offsetWidth - 28 } : null);
   }, [target]);
 
+  // When the categories don't fit: arrows on the side(s) with more, the mouse wheel scrolls sideways,
+  // and the current section is scrolled into view.
+  const [more, setMore] = useState({ left: false, right: false });
+  const measure = useCallback(() => {
+    const el = row.current;
+    if (el) setMore({ left: el.scrollLeft > 4, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4 });
+  }, []);
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    measure();
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || el.scrollWidth <= el.clientWidth) return;
+      const atStart = el.scrollLeft <= 0 && e.deltaY < 0;
+      const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 1 && e.deltaY > 0;
+      if (atStart || atEnd) return; // let the page scroll once the row reaches an end
+      e.preventDefault();
+      el.scrollLeft += e.deltaY;
+    };
+    el.addEventListener('scroll', measure, { passive: true });
+    el.addEventListener('wheel', onWheel, { passive: false });
+    window.addEventListener('resize', measure);
+    return () => {
+      el.removeEventListener('scroll', measure);
+      el.removeEventListener('wheel', onWheel);
+      window.removeEventListener('resize', measure);
+    };
+  }, [measure]);
+  useEffect(() => {
+    const el = row.current;
+    const active = current ? el?.querySelector<HTMLElement>(`[data-nav-id="${current}"]`) : null;
+    if (!el || !active) return;
+    const left = active.offsetLeft, right = left + active.offsetWidth;
+    if (left < el.scrollLeft || right > el.scrollLeft + el.clientWidth) el.scrollTo({ left: Math.max(0, left - 48) });
+  }, [current]);
+  const nudge = (dir: 1 | -1) => row.current?.scrollBy({ left: dir * Math.max(240, (row.current?.clientWidth ?? 0) * 0.6), behavior: 'smooth' });
+  const arrow = 'absolute top-1/2 z-10 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full border border-line bg-surface text-ink-soft shadow-sm transition-colors hover:text-ink';
+
   return (
     <div className="hdr-cats hidden border-t border-line/70 lg:block" onMouseLeave={() => setHover(null)}>
       <div className="container-x flex items-center gap-4">
-        {/* Scrolls sideways when the categories don't fit; the faded right edge shows there is more. */}
-        <div ref={row} className="no-scrollbar relative -ml-3.5 flex h-12 min-w-0 flex-1 items-stretch overflow-x-auto pr-10 [mask-image:linear-gradient(to_right,#000_calc(100%-2.5rem),transparent)]">
+        <div className="relative min-w-0 flex-1">
+        {more.left && (
+          <button type="button" aria-label="Scroll categories left" onClick={() => nudge(-1)} className={clsx(arrow, '-left-4')}>
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+        )}
+        {more.right && (
+          <button type="button" aria-label="Scroll categories right" onClick={() => nudge(1)} className={clsx(arrow, 'right-0')}>
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        )}
+        <div
+          ref={row}
+          className={clsx(
+            'no-scrollbar relative -ml-3.5 flex h-12 min-w-0 items-stretch overflow-x-auto',
+            more.right && 'pr-10 [mask-image:linear-gradient(to_right,#000_calc(100%-3rem),transparent)]',
+          )}
+        >
           {items.map((item) => (
             <Link
               key={item.id}
@@ -288,6 +342,7 @@ function CategoryRow({ nav, pathname, menu, onHover, onLeaveItem }: { nav: Navig
             className="hdr-bar pointer-events-none absolute bottom-0 h-[2.5px] rounded-full bg-accent transition-[transform,width,opacity] duration-300 ease-[var(--ease-out-soft)]"
             style={{ transform: `translateX(${bar?.left ?? 0}px)`, width: bar?.width ?? 0, opacity: bar ? 1 : 0 }}
           />
+        </div>
         </div>
         <Link
           href="/contact"
