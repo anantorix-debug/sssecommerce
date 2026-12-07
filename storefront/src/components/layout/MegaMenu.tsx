@@ -36,13 +36,30 @@ export function MegaMenu({ open, nav, onClose, onEnter }: { open: MenuKey | null
                   </MenuLink>
                 ))}
               </Column>
-              <Column title="Shop by room" i={1}>
-                {nav.rooms.map((r) => (
-                  <MenuLink key={r.slug} href={`/rooms/${r.slug}`} onClick={onClose}>
-                    {r.name}
+              {/* No rooms set up yet: show the other categories rather than an empty column. */}
+              {nav.rooms.length > 0 ? (
+                <Column title="Shop by room" i={1}>
+                  {nav.rooms.map((r) => (
+                    <MenuLink key={r.slug} href={`/rooms/${r.slug}`} onClick={onClose}>
+                      {r.name}
+                    </MenuLink>
+                  ))}
+                </Column>
+              ) : (
+                <Column title="More categories" i={1}>
+                  {nav.categories
+                    .filter((c) => c.slug !== category.slug)
+                    .slice(0, 7)
+                    .map((c) => (
+                      <MenuLink key={c.slug} href={`/shop/${c.slug}`} onClick={onClose}>
+                        {c.name}
+                      </MenuLink>
+                    ))}
+                  <MenuLink href="/shop" onClick={onClose} strong>
+                    All furniture
                   </MenuLink>
-                ))}
-              </Column>
+                </Column>
+              )}
               <Column title="Quick picks" i={2}>
                 <MenuLink href={`/shop/${category.slug}?sort=new`} onClick={onClose} icon={<Sparkles className="h-3.5 w-3.5" />}>
                   New arrivals

@@ -31,6 +31,16 @@ const PRICE_BANDS = [
 
 const FILTER_KEYS = ['material', 'finish', 'seating', 'style', 'minPrice', 'maxPrice', 'maxWidth', 'inStock'];
 
+/** Page links to show: first, last, and two either side of the current page; null marks a gap ("…"). */
+function pageWindow(current: number, count: number): (number | null)[] {
+  const out: (number | null)[] = [];
+  for (let n = 1; n <= count; n++) {
+    if (n === 1 || n === count || Math.abs(n - current) <= 2) out.push(n);
+    else if (out[out.length - 1] !== null) out.push(null);
+  }
+  return out;
+}
+
 /** `base` holds the fixed scope of the page (category, room, collection or q). */
 export function Listing({ data, base, emptyHint }: { data: ProductList; base: Record<string, string>; emptyHint?: string }) {
   const router = useRouter();
@@ -215,8 +225,9 @@ export function Listing({ data, base, emptyHint }: { data: ProductList; base: Re
             </Button>
           )}
           {data.pageCount > 1 && (
-            <nav aria-label="Pages" className="flex gap-1 text-[0.82rem] text-muted">
-              {Array.from({ length: data.pageCount }, (_, i) => i + 1).map((n) => {
+            <nav aria-label="Pages" className="flex max-w-full flex-wrap items-center justify-center gap-1 text-[0.82rem] text-muted">
+              {pageWindow(data.page, data.pageCount).map((n, i) => {
+                if (n === null) return <span key={`gap-${i}`} aria-hidden className="grid h-8 w-6 place-items-center">…</span>;
                 const q = new URLSearchParams(params.toString());
                 if (n === 1) q.delete('page');
                 else q.set('page', String(n));

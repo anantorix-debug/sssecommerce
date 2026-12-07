@@ -258,7 +258,8 @@ function CategoryRow({ nav, pathname, menu, onHover, onLeaveItem }: { nav: Navig
   return (
     <div className="hdr-cats hidden border-t border-line/70 lg:block" onMouseLeave={() => setHover(null)}>
       <div className="container-x flex items-center gap-4">
-        <div ref={row} className="no-scrollbar relative -ml-3.5 flex h-12 min-w-0 flex-1 items-stretch overflow-x-auto">
+        {/* Scrolls sideways when the categories don't fit; the faded right edge shows there is more. */}
+        <div ref={row} className="no-scrollbar relative -ml-3.5 flex h-12 min-w-0 flex-1 items-stretch overflow-x-auto pr-10 [mask-image:linear-gradient(to_right,#000_calc(100%-2.5rem),transparent)]">
           {items.map((item) => (
             <Link
               key={item.id}
