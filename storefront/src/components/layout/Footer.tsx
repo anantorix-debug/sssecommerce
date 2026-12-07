@@ -32,9 +32,9 @@ export function Footer({ settings }: { settings: PublicSettings }) {
             <NewsletterForm dark />
           </div>
         </div>
-        <nav aria-label="Footer" className="grid grid-cols-2 gap-10 sm:grid-cols-3 lg:col-span-7">
+        <nav aria-label="Footer" className="grid grid-cols-2 gap-10 sm:grid-cols-4 lg:col-span-7">
           {settings.footer.map((col) => (
-            <div key={col.title}>
+            <div key={col.title} className="min-w-0">
               <p className="mb-4 text-[0.72rem] font-semibold uppercase tracking-[0.16em] text-paper/50">{col.title}</p>
               <ul className="grid gap-2.5 text-[0.92rem] text-paper/85">
                 {col.links.map((l) => (
