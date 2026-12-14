@@ -241,8 +241,9 @@ function CategoryRow({ nav, pathname, menu, onHover, onLeaveItem }: { nav: Navig
   const items: { key: MenuKey | null; id: string; label: string; href: string; isNew?: boolean }[] = [
     { key: null, id: 'new', label: 'New arrivals', href: '/shop?sort=new', isNew: true },
     ...nav.categories.map((c) => ({ key: `cat:${c.slug}` as MenuKey, id: `cat:${c.slug}`, label: c.name, href: `/shop/${c.slug}` })),
-    { key: 'rooms', id: 'rooms', label: 'Rooms', href: '/rooms' },
-    { key: 'collections', id: 'collections', label: 'Collections', href: '/collections' },
+    // Only when there is something to show: an empty store has no rooms or collections yet.
+    ...(nav.rooms.length ? [{ key: 'rooms' as MenuKey, id: 'rooms', label: 'Rooms', href: '/rooms' }] : []),
+    ...(nav.collections.length ? [{ key: 'collections' as MenuKey, id: 'collections', label: 'Collections', href: '/collections' }] : []),
   ];
   const current = items.find((i) => i.id !== 'new' && pathname.startsWith(i.href))?.id ?? null;
   const [hover, setHover] = useState<string | null>(null);

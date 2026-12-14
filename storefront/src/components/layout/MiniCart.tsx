@@ -45,9 +45,9 @@ export function MiniCart() {
             <ShoppingBag className="h-6 w-6" strokeWidth={1.4} />
           </div>
           <p className="display-sm">Your cart is empty</p>
-          <p className="text-ink-soft">Start with a room and we’ll help you build it.</p>
-          <ButtonLink href="/rooms" onClick={() => setOpen(false)}>
-            Shop by room
+          <p className="text-ink-soft">Have a look around, or ask us for something made to order.</p>
+          <ButtonLink href="/shop" onClick={() => setOpen(false)}>
+            Shop all furniture
           </ButtonLink>
         </div>
       ) : (

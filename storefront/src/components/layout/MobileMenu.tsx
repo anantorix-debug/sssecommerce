@@ -16,7 +16,7 @@ export function MobileMenu({ open, onClose, nav, onPincode }: { open: boolean; o
   return (
     <Sheet open={open} onClose={onClose} title="Menu" side="left" width="min(400px, 92vw)">
       <div className="grid gap-8 px-5 py-6">
-        <section>
+        {nav.rooms.length > 0 && <section>
           <p className="eyebrow mb-3">Shop by room</p>
           <div className="grid grid-cols-2 gap-3">
             {nav.rooms.map((r) => (
@@ -26,9 +26,9 @@ export function MobileMenu({ open, onClose, nav, onPincode }: { open: boolean; o
               </Link>
             ))}
           </div>
-        </section>
+        </section>}
 
-        <section>
+        {nav.categories.length > 0 && <section>
           <p className="eyebrow mb-1">Shop by piece</p>
           <ul className="divide-y divide-line">
             {nav.categories.map((c) => (
@@ -62,10 +62,10 @@ export function MobileMenu({ open, onClose, nav, onPincode }: { open: boolean; o
               </li>
             ))}
           </ul>
-        </section>
+        </section>}
 
         <section>
-          <p className="eyebrow mb-1">Collections</p>
+          <p className="eyebrow mb-1">{nav.collections.length > 0 ? 'Collections' : 'Ideas'}</p>
           <ul className="divide-y divide-line">
             {nav.collections.map((c) => (
               <li key={c.slug}>
