@@ -92,7 +92,7 @@ export class CatalogService {
       this.prisma.category.findMany({
         where: { parentId: null },
         orderBy: { sort: 'asc' },
-        include: { children: { orderBy: { sort: 'asc' }, select: { name: true, slug: true } } },
+        include: { children: { orderBy: { sort: 'asc' }, select: { id: true, name: true, slug: true } } },
       }),
       this.prisma.room.findMany({ orderBy: { sort: 'asc' }, select: { name: true, slug: true, tagline: true, heroKey: true } }),
       this.prisma.collection.findMany({ where: { status: 'ACTIVE' }, orderBy: { sort: 'asc' }, select: { name: true, slug: true, tagline: true, heroKey: true } }),
@@ -116,15 +116,17 @@ export class CatalogService {
     const bestIds = [...stats.values()].map((s) => s.bestId).filter((x): x is string => Boolean(x));
     const best = await this.prisma.product.findMany({ where: { id: { in: bestIds } }, include: productCardInclude });
 
+    // Only categories with something to buy: an empty category (e.g. products still waiting for photos) stays out of the menu.
+    const withLive = new Set(products.map((p) => p.category.id));
     return {
-      categories: categories.map((c) => {
+      categories: categories.filter((c) => (stats.get(c.id)?.count ?? 0) > 0).map((c) => {
         const s = stats.get(c.id);
         const top = s?.bestId ? best.find((b) => b.id === s.bestId) : undefined;
         return {
           name: c.name,
           slug: c.slug,
           image: mediaUrl(c.imageKey),
-          children: c.children,
+          children: c.children.filter((x) => withLive.has(x.id)).map(({ name, slug }) => ({ name, slug })),
           fromPrice: s?.fromPrice ?? null,
           count: s?.count ?? 0,
           bestseller: top ? toProductCard(top) : null,
@@ -141,17 +143,19 @@ export class CatalogService {
       include: { _count: { select: { products: { where: { status: 'ACTIVE' } } } } },
     });
     const top = all.filter((c) => !c.parentId);
-    return top.map((c) => {
-      const children = all.filter((x) => x.parentId === c.id);
-      return {
-        name: c.name,
-        slug: c.slug,
-        description: c.description,
-        image: mediaUrl(c.imageKey),
-        productCount: c._count.products + children.reduce((s, x) => s + x._count.products, 0),
-        children: children.map((x) => ({ name: x.name, slug: x.slug, productCount: x._count.products })),
-      };
-    });
+    return top
+      .map((c) => {
+        const children = all.filter((x) => x.parentId === c.id && x._count.products > 0);
+        return {
+          name: c.name,
+          slug: c.slug,
+          description: c.description,
+          image: mediaUrl(c.imageKey),
+          productCount: c._count.products + children.reduce((s, x) => s + x._count.products, 0),
+          children: children.map((x) => ({ name: x.name, slug: x.slug, productCount: x._count.products })),
+        };
+      })
+      .filter((c) => c.productCount > 0); // categories with no live products stay hidden
   }
 
   async category(slug: string) {
@@ -160,9 +164,11 @@ export class CatalogService {
       include: { parent: true, children: { orderBy: { sort: 'asc' } } },
     });
     if (!c) throw notFound('Category');
-    const siblings = c.parentId
-      ? await this.prisma.category.findMany({ where: { parentId: c.parentId }, orderBy: { sort: 'asc' } })
-      : c.children;
+    // Subcategory buttons: only those with live products (the current one always shows).
+    const siblings = (c.parentId
+      ? await this.prisma.category.findMany({ where: { parentId: c.parentId }, orderBy: { sort: 'asc' }, include: { _count: { select: { products: { where: { status: 'ACTIVE' } } } } } })
+      : await this.prisma.category.findMany({ where: { parentId: c.id }, orderBy: { sort: 'asc' }, include: { _count: { select: { products: { where: { status: 'ACTIVE' } } } } } })
+    ).filter((s) => s._count.products > 0 || s.id === c.id);
     return {
       name: c.name,
       slug: c.slug,
