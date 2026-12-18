@@ -445,7 +445,7 @@ export default function ProductEditor() {
               <Toggle checked={p.codAllowed} onChange={(v) => update({ codAllowed: v })} label="Cash on delivery allowed" />
               <Toggle checked={p.returnable} onChange={(v) => update({ returnable: v })} label="Returnable" />
               <Input label="Return window (days)" type="number" min={0} max={60} value={p.returnWindowDays} onChange={(e) => update({ returnWindowDays: Number(e.target.value) })} disabled={!p.returnable} />
-              <Input label="Warranty (months)" type="number" min={0} max={120} value={p.warrantyMonths} onChange={(e) => update({ warrantyMonths: Number(e.target.value) })} />
+              <Input label="Warranty (months)" type="number" min={0} max={240} value={p.warrantyMonths} onChange={(e) => update({ warrantyMonths: Number(e.target.value) })} />
               <Select label="GST rate" value={String(p.gstRate)} onChange={(e) => update({ gstRate: Number(e.target.value) as Product['gstRate'] })} options={[0, 5, 12, 18, 28].map((r) => ({ value: String(r), label: `${r}%` }))} />
               <Input label="HSN code" value={p.hsnCode} onChange={(e) => update({ hsnCode: e.target.value.replace(/\D/g, '') })} hint="9403 for furniture, 9405 for lamps." />
             </div>

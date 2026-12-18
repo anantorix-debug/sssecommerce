@@ -60,7 +60,7 @@ function Login() {
       <form onSubmit={submit} className="grid w-full max-w-sm gap-5 rounded-2xl bg-surface p-8 shadow-2xl">
         <div className="grid gap-2">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/sss-furniture.png" alt="SSS Furniture" width={600} height={195} className="mb-2 h-12 w-auto" />
+          <img src="/brand/sss-furniture.png" alt="SSS Furniture" width={1200} height={421} className="mb-2 h-12 w-auto" />
           <h1 className="font-[family-name:var(--font-display)] text-2xl">{step === 'password' ? 'Sign in to the admin' : step === 'setup' ? 'Set up two-factor sign-in' : 'Enter your code'}</h1>
           <p className="text-[0.84rem] text-muted">
             {step === 'password' && 'Staff only. Every sign-in is recorded.'}

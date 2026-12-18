@@ -158,7 +158,7 @@ export function readProductCsv(text: string): { rows: ProductRow[]; error?: stri
       else v.weightKg = n;
     }
     v.leadTimeDays = int('lead_time_days', 0, 120, 'Lead time (days)');
-    v.warrantyMonths = int('warranty_months', 0, 120, 'Warranty (months)');
+    v.warrantyMonths = int('warranty_months', 0, 240, 'Warranty (months)');
     const hsn = get('hsn_code');
     if (hsn) {
       if (!/^\d{4,8}$/.test(hsn)) errors.push('HSN code must have 4 to 8 digits.');

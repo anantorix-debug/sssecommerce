@@ -8,7 +8,7 @@ import { ContactForm } from './ContactForm';
 
 export const metadata: Metadata = {
   title: 'Contact us',
-  description: 'Questions about an order, delivery or a piece of furniture? Write to us or call, and we’ll reply within one working day.',
+  description: 'SSS Furniture, Salem: furniture maker for custom, bulk and wholesale orders. Write to us or call, and we’ll reply within one working day.',
   alternates: { canonical: '/contact' },
 };
 
@@ -19,7 +19,7 @@ export default async function ContactPage() {
       <header className="grid content-start gap-6 lg:col-span-5">
         <Breadcrumbs items={[{ label: 'Contact' }]} />
         <h1 className="display-xl">Talk to us</h1>
-        <p className="text-[1.05rem] text-ink-soft">Questions about a piece, a delivery or an order? We’re real people in Bengaluru and we reply within one working day.</p>
+        <p className="text-[1.05rem] text-ink-soft">Looking for a furniture maker in Salem, or buying wholesale? Talk to us about custom and bulk orders. For any question about a piece, a delivery or an order, we reply within one working day.</p>
         <ul className="grid gap-4 text-[0.95rem]">
           <li className="flex items-center gap-3">
             <Mail className="h-5 w-5 text-accent" strokeWidth={1.5} /> <span className="select-all">{s.store.email}</span>

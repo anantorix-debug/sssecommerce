@@ -77,6 +77,12 @@ export class ContentService {
               return { ...b, data: { ...d, look: await this.catalog.look(d.lookSlug) } };
             case 'PRODUCT_RAIL':
               return { ...b, data: { ...d, products: await this.catalog.productRail(d.source ?? 'bestsellers', d.limit ?? 8, d.collectionSlug) } };
+            case 'CATEGORY_TILES':
+              return { ...b, data: { ...d, categories: await this.catalog.categoryTiles() } };
+            case 'DEALS':
+              return { ...b, data: { ...d, products: await this.catalog.deals(d.limit ?? 12) } };
+            case 'BRANDS':
+              return { ...b, data: { ...d, brands: await this.catalog.brandTiles() } };
             case 'GUIDES':
               return { ...b, data: { ...d, guides: (await this.guides()).slice(0, d.limit ?? 3) } };
             case 'REVIEWS':

@@ -136,7 +136,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center justify-between px-6 py-5">
             <Link href="/" className="flex items-center" aria-label="SSS Furniture admin home">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/brand/sss-furniture-white.png" alt="SSS Furniture" width={600} height={195} className="h-10 w-auto" />
+              <img src="/brand/sss-furniture-white.png" alt="SSS Furniture" width={1200} height={421} className="h-10 w-auto" />
             </Link>
             <button className="lg:hidden" onClick={() => setOpen(false)} aria-label="Close menu">
               <X className="h-5 w-5" />

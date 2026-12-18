@@ -27,7 +27,7 @@ const productSchema = z.object({
   description: z.string().trim().max(10000),
   materials: z.string().trim().max(2000).nullable().optional(),
   careInfo: z.string().trim().max(4000).nullable().optional(),
-  warrantyMonths: z.number().int().min(0).max(120),
+  warrantyMonths: z.number().int().min(0).max(240),
   returnable: z.boolean(),
   returnWindowDays: z.number().int().min(0).max(60),
   installationIncluded: z.boolean(),

@@ -310,6 +310,7 @@ export class CatalogService {
         OR word_similarity(${query}, coalesce(p."materials", '')) > 0.5
         OR word_similarity(${query}, coalesce(p."tagline", '')) > 0.55
         OR p."name" ILIKE ${'%' + query + '%'}
+        OR p."brand" ILIKE ${'%' + query + '%'}
         OR c."name" ILIKE ${'%' + query + '%'}
         OR word_similarity(${query}, c."name") > 0.5
         OR coalesce(pc."name", '') ILIKE ${'%' + query + '%'}
@@ -597,6 +598,7 @@ export class CatalogService {
   }
 
   async productRail(source: string, limit = 8, collectionSlug?: string) {
+    if (source === 'deals') return this.deals(limit);
     const where: Prisma.ProductWhereInput = { status: 'ACTIVE' };
     if (source === 'collection' && collectionSlug) where.collections = { some: { collection: { slug: collectionSlug } } };
     const orderBy: Prisma.ProductOrderByWithRelationInput[] =
@@ -605,6 +607,56 @@ export class CatalogService {
       : [{ soldCount: 'desc' }, { ratingCount: 'desc' }, { featured: 'desc' }];
     const rows = await this.prisma.product.findMany({ where, orderBy, take: limit, include: productCardInclude });
     return rows.map(toProductCard);
+  }
+
+  /** Products whose cheapest price is below MRP, biggest discount first. */
+  async deals(limit = 12) {
+    const rows = await this.prisma.product.findMany({
+      where: { status: 'ACTIVE', variants: { some: { active: true, mrp: { not: null } } } },
+      include: productCardInclude,
+      take: 200,
+    });
+    const off = (c: { price: number; mrp: number | null }) => (c.mrp && c.mrp > c.price ? (c.mrp - c.price) / c.mrp : 0);
+    return rows.map(toProductCard).filter((c) => off(c) > 0).sort((a, b) => off(b) - off(a)).slice(0, limit);
+  }
+
+  /** Categories that have live products, each with a product photo and the cheapest price. */
+  async categoryTiles() {
+    const cats = await this.prisma.category.findMany({
+      where: { products: { some: { status: 'ACTIVE' } } },
+      orderBy: { sort: 'asc' },
+      select: { id: true, name: true, slug: true, imageKey: true, parent: { select: { slug: true } } },
+    });
+    return Promise.all(
+      cats.map(async (c) => {
+        const [count, top] = await Promise.all([
+          this.prisma.product.count({ where: { status: 'ACTIVE', categoryId: c.id } }),
+          this.prisma.product.findFirst({ where: { status: 'ACTIVE', categoryId: c.id }, orderBy: [{ featured: 'desc' }, { soldCount: 'desc' }, { publishedAt: 'asc' }], include: productCardInclude }),
+        ]);
+        const card = top ? toProductCard(top) : null;
+        const minPrice = await this.prisma.product.aggregate({ where: { status: 'ACTIVE', categoryId: c.id, minPrice: { gt: 0 } }, _min: { minPrice: true } });
+        return {
+          name: c.name,
+          slug: c.slug,
+          href: c.parent ? `/shop/${c.parent.slug}/${c.slug}` : `/shop/${c.slug}`,
+          image: c.imageKey ? { url: mediaUrl(c.imageKey)!, width: null, height: null, alt: c.name, placeholder: null } : card?.image ?? null,
+          count,
+          fromPrice: minPrice._min.minPrice ?? null,
+        };
+      }),
+    );
+  }
+
+  /** Brands with live products: name, product count, a photo and a search link. */
+  async brandTiles() {
+    const groups = await this.prisma.product.groupBy({ by: ['brand'], where: { status: 'ACTIVE' }, _count: { _all: true } });
+    const tiles = await Promise.all(
+      groups.map(async (g) => {
+        const top = await this.prisma.product.findFirst({ where: { status: 'ACTIVE', brand: g.brand }, orderBy: [{ featured: 'desc' }, { soldCount: 'desc' }, { publishedAt: 'asc' }], include: productCardInclude });
+        return { name: g.brand, count: g._count._all, image: top ? toProductCard(top).image : null, href: `/search?q=${encodeURIComponent(g.brand)}` };
+      }),
+    );
+    return tiles.sort((a, b) => b.count - a.count);
   }
 }
 

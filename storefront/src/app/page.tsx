@@ -13,6 +13,7 @@ import {
   ReviewsSection,
   RoomsSection,
 } from '@/components/home/Sections';
+import { BrandsSection, CategoryTiles, DealsSection, PromoBanner } from '@/components/home/ShopSections';
 import { api } from '@/lib/api';
 import type { Block } from '@/lib/types';
 
@@ -45,6 +46,14 @@ export default async function HomePage() {
                 <BrandBand />
               </Fragment>
             );
+          case 'CATEGORY_TILES':
+            return <CategoryTiles key={b.id} data={d} />;
+          case 'DEALS':
+            return <DealsSection key={b.id} data={d} />;
+          case 'BRANDS':
+            return <BrandsSection key={b.id} data={d} />;
+          case 'PROMO_BANNER':
+            return <PromoBanner key={b.id} data={d} />;
           case 'ROOMS':
             return <RoomsSection key={b.id} data={d} />;
           case 'COLLECTION_STORY':

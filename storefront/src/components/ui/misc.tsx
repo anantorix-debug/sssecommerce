@@ -16,7 +16,14 @@ export function Price({ price, mrp, size = 'md', className }: { price: number; m
             <span className="sr-only">Was </span>
             {inr(mrp)}
           </span>
-          <span className={clsx('font-medium text-clay', size === 'lg' ? 'text-sm' : 'text-[0.78rem]')}>{off}% off</span>
+          {size === 'lg' ? (
+            // Product page, like brand sites: "Save ₹3,302 (15% off)"
+            <span className="text-sm font-semibold text-clay">
+              Save {inr(mrp - price)} ({off}% off)
+            </span>
+          ) : (
+            <span className="text-[0.78rem] font-medium text-clay">{off}% off</span>
+          )}
         </>
       )}
     </div>
@@ -116,8 +123,8 @@ export function Logo({ tone = 'colour', alt = 'SSS Furniture', priority, classNa
     <Image
       src={tone === 'white' ? '/brand/sss-furniture-white.png' : '/brand/sss-furniture.png'}
       alt={alt}
-      width={600}
-      height={195}
+      width={1200}
+      height={421}
       priority={priority}
       sizes="240px"
       className={clsx('w-auto select-none', className)}

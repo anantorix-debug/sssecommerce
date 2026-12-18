@@ -15,7 +15,7 @@ export function Footer({ settings }: { settings: PublicSettings }) {
           </Link>
           <p className="eyebrow text-brass-soft">Quality · Trust · Comfort</p>
           <p className="max-w-sm text-[0.95rem] leading-relaxed text-paper/70">
-            Teak furniture, luxury and recliner sofas, home furnishing and office setups. Delivered on your date and installed by our own team.
+            Luxury furniture in Salem: teak wood furniture, recliner sofas, home furnishing and office setups. Delivered on your date and installed by our own team.
           </p>
           <div className="grid gap-2 text-[0.92rem]">
             <a href={`tel:${settings.store.phone.replace(/[^\d+]/g, '')}`} className="flex w-fit items-center gap-2.5 text-paper hover:text-white">
@@ -54,7 +54,8 @@ export function Footer({ settings }: { settings: PublicSettings }) {
           <div>
             <p>© {year} {settings.store.legalName}. All rights reserved.</p>
             <p>
-              GSTIN {settings.store.gstin}. Customer care: {settings.store.email}, {settings.store.phone} ({settings.store.supportHours}).
+              {/* The default GSTIN is a placeholder: show the town until the real number is set in Admin → Settings. */}
+              {settings.store.gstin && settings.store.gstin !== '33AAAAA0000A1Z5' ? `GSTIN ${settings.store.gstin}` : 'Salem, Tamil Nadu'}. Customer care: {settings.store.email}, {settings.store.phone} ({settings.store.supportHours}).
             </p>
           </div>
           <p className="md:text-right">
