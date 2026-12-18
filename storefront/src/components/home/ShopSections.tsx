@@ -24,7 +24,7 @@ export function CategoryTiles({ data }: { data: { eyebrow?: string; title?: stri
             className="reveal group grid w-[44vw] shrink-0 snap-start content-start gap-3 rounded-2xl border border-line bg-surface p-3 transition-shadow hover:shadow-[0_10px_30px_-12px_rgb(25_23_20/0.25)] sm:w-auto"
             style={{ '--reveal-delay': `${i * 70}ms` } as React.CSSProperties}
           >
-            <div className="relative aspect-square overflow-hidden rounded-xl bg-paper-2">
+            <div className="shine-hover relative aspect-square overflow-hidden rounded-xl bg-paper-2">
               <Img image={c.image} sizes="(min-width: 640px) 220px, 44vw" className="object-cover transition-transform duration-700 group-hover:scale-[1.06]" />
             </div>
             <div className="grid gap-0.5 px-1 pb-1">
@@ -50,14 +50,14 @@ export function DealsSection({ data }: { data: { eyebrow?: string; title?: strin
   return (
     <section className="py-14 lg:py-20">
       <div className="container-x">
-        <div className="reveal flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[linear-gradient(110deg,var(--color-accent-strong),var(--color-accent)_55%,var(--color-clay))] px-6 py-5 text-white lg:px-8">
+        <div className="reveal shine-loop flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[linear-gradient(110deg,var(--color-accent-strong),var(--color-accent)_55%,var(--color-clay))] px-6 py-5 text-white lg:px-8">
           <div className="flex items-center gap-4">
             <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white/15">
               <BadgePercent className="h-6 w-6" strokeWidth={1.6} />
             </span>
             <div>
               <p className="text-[0.75rem] font-semibold uppercase tracking-[0.14em] text-white/75">{data.eyebrow || 'Deals of the day'}</p>
-              <h2 className="display-md text-white">{data.title || `Save up to ${best}% on top brands`}</h2>
+              <h2 className="display-md text-white"><span className="text-shine">{data.title || `Save up to ${best}% on top brands`}</span></h2>
               {data.subtitle && <p className="mt-1 text-[0.9rem] text-white/80">{data.subtitle}</p>}
             </div>
           </div>
@@ -87,7 +87,7 @@ export function BrandsSection({ data }: { data: { eyebrow?: string; title?: stri
               className="reveal group relative block overflow-hidden rounded-2xl bg-surface"
               style={{ '--reveal-delay': `${i * 80}ms` } as React.CSSProperties}
             >
-              <div className="relative aspect-[4/3] overflow-hidden">
+              <div className="shine-hover relative aspect-[4/3] overflow-hidden">
                 <Img image={b.image} sizes="(min-width: 768px) 24vw, 48vw" className="object-cover transition-transform duration-700 group-hover:scale-[1.05]" />
                 <div className="absolute inset-0 bg-[linear-gradient(180deg,transparent_40%,rgb(10_9_8/0.65))]" />
                 <div className="absolute inset-x-0 bottom-0 p-4 text-white">
@@ -111,7 +111,7 @@ export function PromoBanner({ data }: { data: { eyebrow?: string; title: string;
   const Icon = BANNER_ICONS[data.icon ?? 'truck'] ?? Truck;
   return (
     <section className="container-x py-10 lg:py-14">
-      <div className="reveal relative grid overflow-hidden rounded-3xl bg-ink text-white lg:grid-cols-12">
+      <div className="reveal shine-loop grid rounded-3xl bg-ink text-white lg:grid-cols-12">
         <div className="relative z-10 grid content-center gap-4 p-8 sm:p-10 lg:col-span-7 lg:p-14">
           <span className="flex items-center gap-2 text-[0.78rem] font-semibold uppercase tracking-[0.14em] text-brass-soft">
             <Icon className="h-4 w-4" strokeWidth={1.8} /> {data.eyebrow || 'Offer'}

@@ -262,6 +262,28 @@
   }
   .btn-sheen:hover::after { transform: translateX(120%); transition: transform 0.9s var(--ease-out-soft); }
 
+  /* ── Shine: a light sweep across photos on hover (.shine-hover inside a .group),
+        a slow repeating sweep on banners (.shine-loop), and shimmering savings text (.text-shine). ── */
+  .shine-hover, .shine-loop { position: relative; isolation: isolate; overflow: hidden; }
+  .shine-hover::after, .shine-loop::after {
+    content: '';
+    position: absolute;
+    inset: -20% -60%;
+    z-index: 2;
+    pointer-events: none;
+    background: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / 0.32) 50%, transparent 62%);
+    transform: translateX(-100%);
+  }
+  .group:hover .shine-hover::after, .shine-hover:hover::after { transform: translateX(100%); transition: transform 1.1s var(--ease-out-soft); }
+  .shine-loop::after { animation: shine-sweep 5s var(--ease-out-soft) 1.2s infinite; }
+  .text-shine {
+    background: linear-gradient(100deg, currentColor 40%, var(--color-brass-soft) 50%, currentColor 60%) 0 0 / 250% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: text-shine 3.5s linear infinite;
+  }
+
   /* ── Cart and wishlist counts pop when they change. ── */
   .badge-pop { animation: badge-pop 0.5s var(--ease-out-soft); }
 
@@ -312,6 +334,8 @@
 @keyframes rise-in { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } }
 @keyframes word-up { from { transform: translateY(108%); } to { transform: none; } }
 @keyframes marquee { to { transform: translateX(-100%); } }
+@keyframes shine-sweep { 0% { transform: translateX(-100%); } 35%, 100% { transform: translateX(100%); } }
+@keyframes text-shine { from { background-position: 100% 0; } to { background-position: -150% 0; } }
 @keyframes badge-pop { 0% { transform: scale(0.4); } 55% { transform: scale(1.25); } 100% { transform: none; } }
 @keyframes grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes search-in { from { opacity: 0; transform: translateY(-14px) scale(0.985); } to { opacity: 1; transform: none; } }
@@ -382,6 +406,7 @@
   .marquee { flex-wrap: wrap; justify-content: center; -webkit-mask-image: none; mask-image: none; }
   .marquee-track[aria-hidden] { display: none; }
   .js .ornament::before, .js .ornament::after, .js .ornament .ornament-star { transform: none !important; }
-  .scroll-progress, .btn-sheen::after { display: none !important; }
+  .scroll-progress, .btn-sheen::after, .shine-hover::after, .shine-loop::after { display: none !important; }
+  .text-shine { animation: none !important; background: none; -webkit-text-fill-color: currentColor; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }

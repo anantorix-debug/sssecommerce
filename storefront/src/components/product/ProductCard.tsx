@@ -31,7 +31,7 @@ export function ProductCard({ product: p, priority, sizes = '(min-width: 1280px)
   return (
     <article className={clsx('group relative grid min-w-0 content-start gap-3', className)} style={style}>
       <div className="relative">
-        <TransitionLink href={href} className="relative block aspect-[4/5] overflow-hidden bg-paper-2" aria-label={p.name}>
+        <TransitionLink href={href} className="shine-hover relative block aspect-[4/5] overflow-hidden bg-paper-2" aria-label={p.name}>
           <span data-vt-image className="absolute inset-0 block">
             <Img
               image={image}

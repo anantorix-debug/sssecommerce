@@ -18,7 +18,7 @@ export function Price({ price, mrp, size = 'md', className }: { price: number; m
           </span>
           {size === 'lg' ? (
             // Product page, like brand sites: "Save ₹3,302 (15% off)"
-            <span className="text-sm font-semibold text-clay">
+            <span className="text-shine text-sm font-semibold text-clay">
               Save {inr(mrp - price)} ({off}% off)
             </span>
           ) : (

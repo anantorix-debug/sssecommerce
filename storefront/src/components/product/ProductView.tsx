@@ -28,6 +28,10 @@ export function ProductView({ product: p }: { product: ProductDetail }) {
   const { add, busy } = useCart();
   const { wishlist, toggleWishlist, pincode, setPincode } = useSaved();
   const settings = useSettings();
+  // Shop-only items (badge "At our Salem shop") are sold at the showroom, not online.
+  const shopOnly = Boolean(p.badge && /salem shop/i.test(p.badge));
+  const isMattress = p.category?.slug === 'mattresses';
+  const phoneHref = `tel:${settings.store.phone.replace(/[^\d+]/g, '')}`;
 
   // Initial selection: ?finish= / ?variant= from the URL, else the default variant
   const initial = useMemo(() => {
@@ -321,7 +325,15 @@ export function ProductView({ product: p }: { product: ProductDetail }) {
               </>
             )}
 
-            {avail && (
+            {avail && shopOnly && (
+              <p className="flex items-center gap-3 text-success">
+                <span className="grid h-5 w-5 place-items-center">
+                  <span className="h-2 w-2 rounded-full bg-success" />
+                </span>
+                Available at our Salem shop. Call or visit us to buy.
+              </p>
+            )}
+            {avail && !shopOnly && (
               <p className={clsx('flex items-center gap-3', outOfStock ? 'text-danger' : avail.lowStock ? 'text-warning' : 'text-success')}>
                 <span className="grid h-5 w-5 place-items-center">
                   <span className={clsx('h-2 w-2 rounded-full', outOfStock ? 'bg-danger' : avail.lowStock ? 'bg-warning' : 'bg-success')} />
@@ -329,12 +341,33 @@ export function ProductView({ product: p }: { product: ProductDetail }) {
                 {outOfStock ? 'Out of stock in this finish' : avail.lowStock ? `Hurry, only ${avail.available} left` : 'In stock'}
               </p>
             )}
-            {!pincode && <p className="text-[0.82rem] text-muted">Enter your pincode to see the delivery date, charges and cash-on-delivery options.</p>}
+            {!pincode && <p className="text-[0.82rem] text-muted">Enter your pincode to see the delivery date and charges.</p>}
           </div>
         </div>
 
         {/* Buy */}
         <div ref={buyRef} className="grid gap-3">
+          {shopOnly ? (
+            <>
+              <div className="flex gap-3">
+                <a href={phoneHref} className="shine-loop inline-flex h-[3.25rem] flex-1 items-center justify-center gap-2 overflow-hidden rounded-full bg-ink px-8 text-[0.95rem] font-medium text-paper transition-colors hover:bg-accent">
+                  <Phone className="h-4 w-4" strokeWidth={1.8} /> Call to buy: {settings.store.phone}
+                </a>
+                <button
+                  onClick={() => toggleWishlist(p.id, p.name)}
+                  aria-pressed={saved}
+                  aria-label={saved ? 'Remove from wishlist' : 'Save to wishlist'}
+                  className="grid h-[3.25rem] w-[3.25rem] shrink-0 place-items-center rounded-full border border-line-strong hover:border-ink"
+                >
+                  <Heart className={clsx('h-5 w-5', saved && 'fill-clay text-clay')} strokeWidth={1.5} />
+                </button>
+              </div>
+              <a href="/contact" className="inline-flex h-[3.25rem] items-center justify-center gap-2 rounded-full border border-ink/80 px-8 text-[0.95rem] font-medium text-ink transition-colors hover:bg-ink hover:text-paper">
+                <MapPin className="h-4 w-4" strokeWidth={1.8} /> Visit or message our Salem shop
+              </a>
+            </>
+          ) : (
+          <>
           <div className="flex gap-3">
             <div className="flex items-center rounded-full border border-line-strong" role="group" aria-label="Quantity">
               <button className="grid h-[3.25rem] w-11 place-items-center disabled:opacity-30" onClick={() => setQty((q) => Math.max(1, q - 1))} disabled={qty <= 1} aria-label="Decrease quantity">
@@ -362,17 +395,19 @@ export function ProductView({ product: p }: { product: ProductDetail }) {
           <Button size="lg" variant="secondary" onClick={() => addToCart(true)} disabled={!variant || outOfStock || busy}>
             Buy now
           </Button>
+          </>
+          )}
         </div>
 
         <ul className="grid gap-3 text-[0.88rem] text-ink-soft">
           <li className="flex items-center gap-3">
-            <ShieldCheck className="h-5 w-5 text-accent" strokeWidth={1.4} /> {Math.round(p.warrantyMonths / 12)}-year warranty on frame and joinery
+            <ShieldCheck className="h-5 w-5 text-accent" strokeWidth={1.4} /> {Math.round(p.warrantyMonths / 12)}-year {isMattress ? `${p.brand} warranty against manufacturing defects` : 'warranty on frame and joinery'}
           </li>
           <li className="flex items-center gap-3">
-            <RotateCcw className="h-5 w-5 text-accent" strokeWidth={1.4} /> {p.returnable ? `${p.returnWindowDays}-day returns, collected from your home` : 'This item can’t be returned'}
+            <RotateCcw className="h-5 w-5 text-accent" strokeWidth={1.4} /> {shopOnly ? 'Returns and exchanges handled at our Salem shop' : p.returnable ? `${p.returnWindowDays}-day returns, collected from your home` : 'This item can’t be returned'}
           </li>
           <li className="flex items-center gap-3">
-            <Check className="h-5 w-5 text-accent" strokeWidth={1.4} /> {p.installationIncluded ? 'Delivered, assembled and placed by our team' : p.assemblyRequired ? 'Easy assembly, tools included' : 'Arrives ready to use'}
+            <Check className="h-5 w-5 text-accent" strokeWidth={1.4} /> {shopOnly ? 'See and try it at our Salem showroom' : p.installationIncluded ? 'Delivered, assembled and placed by our team' : p.assemblyRequired ? 'Easy assembly, tools included' : 'Arrives ready to use'}
           </li>
         </ul>
 
@@ -393,9 +428,15 @@ export function ProductView({ product: p }: { product: ProductDetail }) {
             <p className="truncate text-[0.82rem] text-muted">{variant?.title}</p>
           </div>
           {variant && <Price price={variant.price} mrp={variant.mrp} className="max-sm:flex-1" />}
-          <Button onClick={() => addToCart()} loading={busy} disabled={!variant || outOfStock} tabIndex={showBar ? 0 : -1}>
-            {outOfStock ? 'Out of stock' : 'Add to cart'}
-          </Button>
+          {shopOnly ? (
+            <a href={phoneHref} tabIndex={showBar ? 0 : -1} className="inline-flex h-11 items-center gap-2 rounded-full bg-ink px-6 text-[0.9rem] font-medium text-paper hover:bg-accent">
+              <Phone className="h-4 w-4" strokeWidth={1.8} /> Call to buy
+            </a>
+          ) : (
+            <Button onClick={() => addToCart()} loading={busy} disabled={!variant || outOfStock} tabIndex={showBar ? 0 : -1}>
+              {outOfStock ? 'Out of stock' : 'Add to cart'}
+            </Button>
+          )}
         </div>
       </div>
     </div>
@@ -404,6 +445,8 @@ export function ProductView({ product: p }: { product: ProductDetail }) {
 
 function Details({ product: p, variant }: { product: ProductDetail; variant: ProductDetail['variants'][number] | null }) {
   const settings = useSettings();
+  const shopOnly = Boolean(p.badge && /salem shop/i.test(p.badge));
+  const isMattress = p.category?.slug === 'mattresses';
   const d = variant?.dimensions;
   return (
     <div className="divide-y divide-line border-y border-line">
@@ -452,17 +495,19 @@ function Details({ product: p, variant }: { product: ProductDetail; variant: Pro
           {p.careInfo && <p className="mt-3">{p.careInfo}</p>}
         </Section>
       )}
-      <Section title="Delivery and installation">
+      <Section title={shopOnly ? 'Buying and delivery' : 'Delivery and installation'}>
         <p>
-          {settings.deliversAllIndia ? 'We deliver across India.' : `We deliver${settings.deliveryCities.length > 0 ? ` in ${listJoin(settings.deliveryCities)}` : ''} with our own team.`} After your order is confirmed you choose a morning or afternoon slot. {p.installationIncluded ? 'We assemble and place this piece, and take the packaging away.' : 'This piece arrives ready to use or with simple assembly.'}
+          {shopOnly ? 'This one is sold at our Salem shop. Call us or visit to choose your size, and ask us about delivery to your home.' : settings.deliversAllIndia ? 'We deliver across India.' : `We deliver${settings.deliveryCities.length > 0 ? ` in ${listJoin(settings.deliveryCities)}` : ''} with our own team.`} After your order is confirmed you choose a morning or afternoon slot. {shopOnly ? null : p.installationIncluded ? 'We assemble and place this piece, and take the packaging away.' : 'This piece arrives ready to use or with simple assembly.'}
         </p>
       </Section>
       <Section title="Returns and warranty">
         <p>
-          {p.returnable
+          {shopOnly
+            ? 'Returns and exchanges are handled at our Salem shop.'
+            : p.returnable
             ? `If it isn’t right, request a return within ${p.returnWindowDays} days of delivery. We collect it, inspect it and refund you.`
             : 'This item is not returnable.'}{' '}
-          It is covered by a {Math.round(p.warrantyMonths / 12)}-year warranty against manufacturing defects.
+          It is covered by a {Math.round(p.warrantyMonths / 12)}-year {isMattress ? `${p.brand} ` : ''}warranty against manufacturing defects.
         </p>
       </Section>
     </div>
