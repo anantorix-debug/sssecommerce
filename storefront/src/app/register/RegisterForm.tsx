@@ -68,7 +68,7 @@ export function RegisterForm() {
       </form>
       <p className="text-[0.9rem] text-ink-soft">
         Already have an account?{' '}
-        <Link href="/login" className="font-medium text-accent hover:underline">
+        <Link href={`/login${next !== '/account' ? `?next=${encodeURIComponent(next)}` : ''}`} className="font-medium text-accent hover:underline">
           Sign in
         </Link>
       </p>

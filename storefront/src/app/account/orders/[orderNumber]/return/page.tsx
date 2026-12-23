@@ -55,7 +55,7 @@ export default function ReturnRequestPage() {
   if (!order) return error ? <FormError message={error} /> : <Skeleton className="h-96" />;
 
   return (
-    <div className="grid max-w-3xl gap-8">
+    <div className="grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-7">
       <Link href={`/account/orders/${orderNumber}`} className="flex items-center gap-2 text-[0.88rem] text-ink-soft hover:text-ink">
         <ArrowLeft className="h-4 w-4" /> Back to order {orderNumber}
       </Link>
@@ -70,13 +70,13 @@ export default function ReturnRequestPage() {
         <>
           <ul className="divide-y divide-line border-y border-line">
             {returnable.map((i) => (
-              <li key={i.id} className="flex items-center gap-4 py-4">
-                <div className="relative h-20 w-16 shrink-0 overflow-hidden bg-paper-2">{i.image && <Image src={i.image} alt="" fill sizes="64px" className="object-cover" />}</div>
+              <li key={i.id} className="flex flex-wrap items-center gap-4 py-4 sm:flex-nowrap">
+                <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-paper-2">{i.image && <Image src={i.image} alt="" fill sizes="64px" className="object-cover" />}</div>
                 <div className="min-w-0 flex-1 text-[0.9rem]">
                   <p className="font-medium">{i.productName}</p>
                   <p className="text-muted">{i.variantTitle} · return within {i.returnWindowDays} days of delivery</p>
                 </div>
-                <div className="flex items-center rounded-full border border-line-strong">
+                <div className="ml-auto flex items-center rounded-full border border-line-strong">
                   <button type="button" className="grid h-9 w-9 place-items-center disabled:opacity-30" disabled={!qty[i.id]} onClick={() => setQty({ ...qty, [i.id]: (qty[i.id] ?? 0) - 1 })} aria-label={`Return one fewer ${i.productName}`}>
                     <Minus className="h-3.5 w-3.5" />
                   </button>

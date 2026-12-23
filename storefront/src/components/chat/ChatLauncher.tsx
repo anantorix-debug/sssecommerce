@@ -33,7 +33,8 @@ export function ChatLauncher() {
   const open = phase === 'open';
   const [hover, setHover] = useState(false);
   const onCart = pathname === '/cart'; // the words would sit on the checkout button
-  const { hint, dismiss } = useHint(phase !== 'closed' || onCart, pathname.startsWith('/products/'));
+  const onLeft = onCart || pathname === '/login' || pathname === '/register'; // the button to press is on the right
+  const { hint, dismiss } = useHint(phase !== 'closed' || onLeft, /^\/(products|account|track)(\/|$)/.test(pathname));
   const { user } = useSession();
   useEffect(() => {
     if (!user) return;
@@ -71,7 +72,7 @@ export function ChatLauncher() {
 
   return (
     <>
-    {phase !== 'closed' && <ChatPanel onClose={close} closing={phase === 'closing'} raised={raised} leftSide={onCart} />}
+    {phase !== 'closed' && <ChatPanel onClose={close} closing={phase === 'closing'} raised={raised} leftSide={onLeft} />}
     <div
       onPointerEnter={() => {
         setHover(true);
@@ -81,7 +82,7 @@ export function ChatLauncher() {
       onPointerLeave={() => setHover(false)}
       className={clsx(
         'pointer-events-none fixed right-4 z-[45] flex items-center gap-2 lg:gap-3 [&>*]:pointer-events-auto',
-        onCart ? 'lg:left-6 lg:right-auto' : 'lg:right-6', // the cart's checkout button is on the right
+        onLeft ? 'lg:left-6 lg:right-auto' : 'lg:right-6',
         raised ? 'bottom-24' : onCart ? 'bottom-24 lg:bottom-6' : 'bottom-[max(1rem,env(safe-area-inset-bottom))] lg:bottom-6',
       )}
     >
@@ -117,7 +118,7 @@ export function ChatLauncher() {
  * The floating words beside the character: they take turns for as long as the chat is closed, and come back after it.
  * On phones they rest between rounds, so they don't cover the page all the time. The cross hides them for the visit.
  */
-function useHint(chatOpen: boolean, productPage: boolean) {
+function useHint(chatOpen: boolean, quietOnPhone: boolean) {
   const [hint, setHint] = useState<number | null>(null);
   const [closed, setClosed] = useState(false);
 
@@ -129,7 +130,7 @@ function useHint(chatOpen: boolean, productPage: boolean) {
       /* private mode: show them anyway */
     }
     const phone = window.innerWidth < 640;
-    if (phone && productPage) return; // they would cover the price and the buy buttons
+    if (phone && quietOnPhone) return; // they would cover prices, buy buttons or order details
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let timer: ReturnType<typeof setTimeout>;
     const step = (i: number) => {
@@ -150,7 +151,7 @@ function useHint(chatOpen: boolean, productPage: boolean) {
       clearTimeout(timer);
       setHint(null);
     };
-  }, [chatOpen, closed, productPage]);
+  }, [chatOpen, closed, quietOnPhone]);
 
   const dismiss = useCallback(() => {
     setClosed(true);

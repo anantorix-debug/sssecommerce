@@ -1,11 +1,11 @@
 'use client';
 
-import clsx from 'clsx';
-import { ArrowLeft, Check } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { Stepper } from '@/components/order/OrderParts';
 import { FormError } from '@/components/ui/Field';
 import { Skeleton } from '@/components/ui/misc';
 import { call, errorMessage } from '@/lib/client';
@@ -52,7 +52,7 @@ export default function ReturnDetailPage() {
 
   const reached = new Set(r.events.map((e) => (e.status === 'APPROVED' ? 'PICKUP_SCHEDULED' : e.status)));
   return (
-    <div className="grid max-w-3xl gap-8">
+    <div className="grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-7">
       <Link href="/account/returns" className="flex items-center gap-2 text-[0.88rem] text-ink-soft hover:text-ink">
         <ArrowLeft className="h-4 w-4" /> All returns
       </Link>
@@ -69,20 +69,17 @@ export default function ReturnDetailPage() {
           <p className="mt-1 text-ink-soft">{r.rejectReason}</p>
         </div>
       ) : (
-        <ol className="grid grid-cols-5 gap-2">
-          {STEPS.map((s) => {
-            const done = reached.has(s.key) || (s.key === 'REFUNDED' && r.status === 'CLOSED');
-            return (
-              <li key={s.key} className="grid gap-2">
-                <span className={clsx('h-1 rounded-full', done ? 'bg-accent' : 'bg-line')} />
-                <span className={clsx('flex items-center gap-1 text-[0.75rem] font-medium', done ? 'text-ink' : 'text-muted')}>
-                  {done && <Check className="h-3 w-3 text-accent" strokeWidth={2.4} />}
-                  {s.label}
-                </span>
-              </li>
-            );
-          })}
-        </ol>
+        <div className="rounded-[1.25rem] border border-line bg-surface p-5 sm:p-6">
+          <Stepper
+            label="Return progress"
+            steps={STEPS.map((s) => ({
+              key: s.key,
+              // A replacement ends with the new item, not with money back.
+              label: s.key === 'REFUNDED' && r.resolution === 'REPLACEMENT' && !r.refunds.length ? 'Completed' : s.label,
+              done: reached.has(s.key) || (s.key === 'REFUNDED' && r.status === 'CLOSED'),
+            }))}
+          />
+        </div>
       )}
 
       {r.pickupDate && r.status === 'PICKUP_SCHEDULED' && <p className="rounded-lg bg-accent-soft px-4 py-3 text-accent-strong">Pickup on {longDate(r.pickupDate)}. Please keep the item ready, in its packaging if you still have it.</p>}
@@ -96,7 +93,7 @@ export default function ReturnDetailPage() {
       <ul className="divide-y divide-line border-y border-line">
         {r.items.map((i) => (
           <li key={i.orderItemId} className="flex items-center gap-4 py-4">
-            <div className="relative h-20 w-16 shrink-0 overflow-hidden bg-paper-2">{i.image && <Image src={i.image} alt="" fill sizes="64px" className="object-cover" />}</div>
+            <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-paper-2">{i.image && <Image src={i.image} alt="" fill sizes="64px" className="object-cover" />}</div>
             <div className="flex-1 text-[0.9rem]">
               <p className="font-medium">{i.productName}</p>
               <p className="text-muted">

@@ -25,9 +25,10 @@ export default function ProfilePage() {
   if (!user) return null;
 
   return (
-    <div className="grid max-w-2xl gap-12">
-      <section className="grid gap-6">
-        <h1 className="display-lg">Profile and security</h1>
+    <div className="grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-5">
+      <h1 className="display-lg mb-2">Profile and security</h1>
+      <section className="grid gap-6 rounded-[1.25rem] border border-line bg-surface p-5 sm:p-7">
+        <h2 className="display-sm">Your details</h2>
         <form
           className="grid gap-5"
           onSubmit={async (e) => {
@@ -47,8 +48,8 @@ export default function ProfilePage() {
           }}
         >
           <Input label="Email" value={user.email} disabled hint={user.googleLinked ? 'Linked to your Google account.' : 'Your sign-in email cannot be changed here. Contact us if you need to change it.'} />
-          <Input label="Full name" value={profile.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} error={errors.name} />
-          <Input label="Mobile number" type="tel" value={profile.phone} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} error={errors.phone} />
+          <Input label="Full name" autoComplete="name" value={profile.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} error={errors.name} />
+          <Input label="Mobile number" type="tel" autoComplete="tel-national" value={profile.phone} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} error={errors.phone} />
           <Checkbox label="Email me once a month about new collections." checked={profile.marketingOptIn} onChange={(e) => setProfile({ ...profile, marketingOptIn: e.target.checked })} />
           <Button type="submit" loading={busy} className="justify-self-start">
             Save profile
@@ -56,7 +57,7 @@ export default function ProfilePage() {
         </form>
       </section>
 
-      <section className="grid gap-6 border-t border-line pt-10">
+      <section className="grid gap-6 rounded-[1.25rem] border border-line bg-surface p-5 sm:p-7">
         <h2 className="display-sm">{user.hasPassword ? 'Change password' : 'Set a password'}</h2>
         {!user.hasPassword && <p className="text-ink-soft">You sign in with email codes{user.googleLinked ? ' or Google' : ''}. Add a password if you’d like another way in.</p>}
         <form
@@ -87,7 +88,7 @@ export default function ProfilePage() {
         </form>
       </section>
 
-      <section className="grid gap-3 border-t border-line pt-10 text-[0.9rem] text-ink-soft">
+      <section className="grid gap-3 rounded-[1.25rem] border border-line p-5 sm:p-7 text-[0.9rem] text-ink-soft">
         <h2 className="display-sm text-ink">Your data</h2>
         <p>To get a copy of your data or delete your account, email {settings.store.email} from your account email. We respond within 30 days, as required by the Digital Personal Data Protection Act, 2023.</p>
       </section>

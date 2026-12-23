@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, CalendarDays, RotateCcw, Star } from 'lucide-react';
+import { ArrowLeft, CalendarDays, ChevronDown, RotateCcw, ShoppingBag, Star } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
@@ -51,21 +51,21 @@ export default function OrderPage() {
   };
 
   return (
-    <div className="grid gap-10">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <Link href="/account/orders" className="flex items-center gap-2 text-[0.88rem] text-ink-soft hover:text-ink">
         <ArrowLeft className="h-4 w-4" /> All orders
       </Link>
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="grid gap-2">
-          <h1 className="display-lg">{order.orderNumber}</h1>
-          <p className="text-ink-soft">Placed {longDate(order.placedAt)} · {inr(order.totals.total)}</p>
+          <h1 className="display-md">{order.items[0]?.productName}{order.items.length > 1 ? ` and ${order.items.length - 1} more` : ''}</h1>
+          <p className="text-[0.92rem] text-ink-soft">Order {order.orderNumber} · placed {longDate(order.placedAt)}</p>
         </div>
         <StatusBadge status={order.status} label={order.statusLabel} />
       </header>
 
       <OrderProgress order={order} />
 
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap gap-3 empty:hidden">
         {order.actions.canSchedule && (
           <ButtonLink href={`/account/orders/${order.orderNumber}/schedule`}>
             <CalendarDays className="h-4 w-4" /> {order.deliverySlot ? 'Change delivery slot' : 'Choose a delivery slot'}
@@ -84,15 +84,20 @@ export default function OrderPage() {
         )}
       </div>
 
-      <div className="grid gap-10 lg:grid-cols-12">
-        <section className="lg:col-span-7">
-          <h2 className="display-sm mb-2">Items</h2>
+      <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-12">
+        <section className="min-w-0 lg:col-span-7">
+          <h2 className="display-sm mb-1">Items</h2>
           <OrderItems
             order={order}
             actions={(i) => (
               <>
+                {['DELIVERED', 'CANCELLED'].includes(order.status) && (
+                  <Link href={`/products/${i.productSlug}`} className="flex min-h-8 items-center gap-1.5 text-[0.85rem] font-medium text-accent hover:underline">
+                    <ShoppingBag className="h-3.5 w-3.5" /> Buy again
+                  </Link>
+                )}
                 {i.canReview && (
-                  <Link href={`/account/reviews/new?item=${i.id}`} className="flex items-center gap-1.5 text-[0.85rem] font-medium text-accent hover:underline">
+                  <Link href={`/account/reviews/new?item=${i.id}`} className="flex min-h-8 items-center gap-1.5 text-[0.85rem] font-medium text-accent hover:underline">
                     <Star className="h-3.5 w-3.5" /> Write a review
                   </Link>
                 )}
@@ -111,9 +116,11 @@ export default function OrderPage() {
               ))}
             </div>
           )}
-          <div className="mt-8 grid gap-3">
-            <h3 className="font-medium">History</h3>
-            <ol className="grid gap-3 border-l border-line pl-5">
+          <details className="group mt-6 border-t border-line pt-3">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between font-medium [&::-webkit-details-marker]:hidden">
+              Order history <ChevronDown aria-hidden className="h-4 w-4 transition-transform duration-300 group-open:rotate-180" strokeWidth={1.7} />
+            </summary>
+            <ol className="ml-1 mt-2 grid gap-3 border-l border-line pl-5">
               {order.timeline.map((t, i) => (
                 <li key={i} className="relative text-[0.88rem]">
                   <span className="absolute -left-[25px] top-1.5 h-2 w-2 rounded-full bg-accent" />
@@ -122,9 +129,9 @@ export default function OrderPage() {
                 </li>
               ))}
             </ol>
-          </div>
+          </details>
         </section>
-        <aside className="grid content-start gap-6 rounded-xl border border-line bg-surface p-6 lg:col-span-5">
+        <aside className="grid content-start gap-6 self-start rounded-[1.25rem] border border-line bg-surface p-5 sm:p-6 lg:col-span-5">
           <OrderTotals order={order} />
           <div className="grid gap-2 border-t border-line pt-5">
             <p className="text-[0.8rem] font-semibold uppercase tracking-[0.12em] text-muted">Delivery address</p>
