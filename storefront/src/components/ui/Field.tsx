@@ -14,7 +14,7 @@ interface FieldShell {
 
 function Shell({ id, label, hint, error, optional, className, children }: FieldShell & { id: string; children: ReactNode }) {
   return (
-    <div className={clsx('grid gap-1.5', className)}>
+    <div className={clsx('grid content-start gap-1.5', className)}>
       <label htmlFor={id} className="text-[0.82rem] font-medium text-ink-soft">
         {label}
         {optional && <span className="font-normal text-muted"> (optional)</span>}

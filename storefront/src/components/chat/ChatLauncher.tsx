@@ -32,7 +32,8 @@ export function ChatLauncher() {
   const [phase, setPhase] = useState<'closed' | 'open' | 'closing'>('closed');
   const open = phase === 'open';
   const [hover, setHover] = useState(false);
-  const { hint, dismiss } = useHint(phase !== 'closed', pathname.startsWith('/products/'));
+  const onCart = pathname === '/cart'; // the words would sit on the checkout button
+  const { hint, dismiss } = useHint(phase !== 'closed' || onCart, pathname.startsWith('/products/'));
   const { user } = useSession();
   useEffect(() => {
     if (!user) return;
@@ -70,7 +71,7 @@ export function ChatLauncher() {
 
   return (
     <>
-    {phase !== 'closed' && <ChatPanel onClose={close} closing={phase === 'closing'} raised={raised} />}
+    {phase !== 'closed' && <ChatPanel onClose={close} closing={phase === 'closing'} raised={raised} leftSide={onCart} />}
     <div
       onPointerEnter={() => {
         setHover(true);
@@ -79,8 +80,9 @@ export function ChatLauncher() {
       }}
       onPointerLeave={() => setHover(false)}
       className={clsx(
-        'pointer-events-none fixed right-4 z-[45] flex items-center gap-2 lg:right-6 lg:gap-3 [&>*]:pointer-events-auto',
-        raised ? 'bottom-24' : 'bottom-[max(1rem,env(safe-area-inset-bottom))] lg:bottom-6',
+        'pointer-events-none fixed right-4 z-[45] flex items-center gap-2 lg:gap-3 [&>*]:pointer-events-auto',
+        onCart ? 'lg:left-6 lg:right-auto' : 'lg:right-6', // the cart's checkout button is on the right
+        raised ? 'bottom-24' : onCart ? 'bottom-24 lg:bottom-6' : 'bottom-[max(1rem,env(safe-area-inset-bottom))] lg:bottom-6',
       )}
     >
       {hint !== null && (

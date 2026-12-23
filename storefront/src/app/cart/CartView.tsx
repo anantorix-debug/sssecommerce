@@ -1,21 +1,34 @@
 'use client';
 
-import { AlertCircle, Minus, Plus, ShieldCheck, ShoppingBag, Tag, Trash2, Truck, X } from 'lucide-react';
+import clsx from 'clsx';
+import { AlertCircle, Heart, ShieldCheck, ShoppingBag, Trash2 } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { CouponBox, FreeDelivery, Progress, Quantity, stockNotice, Totals } from '@/components/cart/CartParts';
+import { ProductRail } from '@/components/product/ProductRail';
 import { useCart, useSaved } from '@/components/providers';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { Img } from '@/components/ui/Img';
 import { EmptyState, Skeleton } from '@/components/ui/misc';
+import { call } from '@/lib/client';
 import { arrivalRange, inr } from '@/lib/format';
+import type { Cart, ProductCard, ProductDetail } from '@/lib/types';
 
 export function CartView() {
-  const { cart, update, remove, busy, applyCoupon, removeCoupon } = useCart();
-  const { toggleWishlist, pincode, setPincode } = useSaved();
-  const [code, setCode] = useState('');
-  const [couponError, setCouponError] = useState<string | null>(null);
-  const [applying, setApplying] = useState(false);
-  const [pin, setPin] = useState(pincode ?? '');
+  const { cart, remove, busy } = useCart();
+  const { wishlist, toggleWishlist } = useSaved();
+  const summary = useRef<HTMLDivElement>(null);
+  const [showBar, setShowBar] = useState(false);
+  const hasItems = Boolean(cart?.items.length);
+
+  // On phones the total and the button stay in reach until the summary itself is on screen.
+  useEffect(() => {
+    const el = summary.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setShowBar(!e.isIntersecting && e.boundingClientRect.top > 0));
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hasItems]);
 
   if (!cart) {
     return (
@@ -50,171 +63,188 @@ export function CartView() {
     );
   }
 
-  const s = cart.summary;
   const blocked = cart.issues.some((i) => i.code === 'STOCK');
-  const toFree = s.freeDeliveryAbove > 0 ? Math.max(0, s.freeDeliveryAbove - (s.subtotal - s.discount)) : 0;
+  const checkout = (className?: string) => (
+    <ButtonLink href="/checkout" size="lg" aria-disabled={blocked} tabIndex={blocked ? -1 : undefined} className={clsx(className, blocked && 'pointer-events-none opacity-45')}>
+      Checkout
+    </ButtonLink>
+  );
 
   return (
-    <div className="container-x py-10 lg:py-14">
-      <h1 className="display-lg">Your cart</h1>
-      <div className="mt-10 grid gap-10 lg:grid-cols-12 lg:gap-14">
-        <section className="lg:col-span-8" aria-label="Items">
-          {toFree > 0 && (
-            <div className="mb-6 flex items-center gap-3 rounded-lg bg-accent-soft px-5 py-4 text-[0.92rem] text-accent-strong">
-              <Truck className="h-5 w-5 shrink-0" strokeWidth={1.5} /> You’re {inr(toFree)} away from free delivery and installation.
+    <>
+      <div className="container-x py-8 lg:py-12">
+        <Progress step={1} />
+        <h1 className="display-lg mt-5">Your cart</h1>
+        <div className="mt-7 grid grid-cols-[minmax(0,1fr)] gap-8 lg:mt-9 lg:grid-cols-12 lg:gap-12">
+          <section className="grid min-w-0 content-start gap-4 lg:col-span-8" aria-label="Items">
+            <FreeDelivery cart={cart} />
+            <ul className="grid gap-3">
+              {cart.items.map((item) => {
+                const notice = stockNotice(item);
+                const mrp = item.mrp && item.mrp > item.unitPrice ? item.mrp * item.quantity : null;
+                return (
+                  <li key={item.id} className={clsx('grid grid-cols-[88px_minmax(0,1fr)] gap-4 rounded-[1.25rem] border bg-surface p-3 sm:grid-cols-[132px_minmax(0,1fr)] sm:gap-6 sm:p-4', notice ? 'border-danger/40' : 'border-line')}>
+                    <Link href={`/products/${item.slug}?variant=${item.variantId}`} className="relative aspect-square self-start overflow-hidden rounded-xl bg-paper-2">
+                      <Img image={item.image} sizes="140px" className="object-cover" />
+                    </Link>
+                    <div className="grid min-w-0 content-between gap-3">
+                      <div className="grid gap-x-5 gap-y-1.5 sm:grid-cols-[minmax(0,1fr)_auto]">
+                        <div className="min-w-0">
+                          <Link href={`/products/${item.slug}?variant=${item.variantId}`} className="font-medium leading-snug hover:text-accent">
+                            {item.name}
+                          </Link>
+                          <p className="text-[0.85rem] text-muted">{item.variantTitle}</p>
+                          {item.installationIncluded && <p className="mt-1 text-[0.82rem] text-ink-soft">Installation included</p>}
+                          {item.leadTimeDays > 0 && <p className="mt-1 text-[0.82rem] text-ink-soft">Made to order: allow {item.leadTimeDays} extra days</p>}
+                        </div>
+                        <div className="flex flex-wrap items-baseline gap-x-2 sm:block sm:text-right">
+                          <p className="font-medium tabular">{inr(item.lineTotal)}</p>
+                          {mrp && (
+                            <p className="text-[0.82rem] text-muted line-through tabular">
+                              <span className="sr-only">MRP </span>
+                              {inr(mrp)}
+                            </p>
+                          )}
+                          {item.quantity > 1 && <p className="text-[0.78rem] text-muted tabular">{inr(item.unitPrice)} each</p>}
+                        </div>
+                      </div>
+                      {notice && (
+                        <p className="flex items-center gap-2 text-[0.85rem] text-danger">
+                          <AlertCircle className="h-4 w-4 shrink-0" /> {notice}
+                        </p>
+                      )}
+                      <div className="flex items-center gap-1 sm:gap-2">
+                        <Quantity item={item} />
+                        <button
+                          disabled={busy}
+                          onClick={async () => {
+                            if (!wishlist.has(item.productId)) toggleWishlist(item.productId, item.name);
+                            await remove(item.id);
+                          }}
+                          aria-label={`Move ${item.name} to wishlist`}
+                          className="ml-auto flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-full px-2 text-[0.85rem] text-ink-soft hover:bg-ink/[0.05] hover:text-ink sm:ml-0 sm:px-3"
+                        >
+                          <Heart className="h-4 w-4" strokeWidth={1.6} /> <span className="max-sm:hidden">Move to wishlist</span>
+                        </button>
+                        <button disabled={busy} onClick={() => remove(item.id)} aria-label={`Remove ${item.name}`} className="flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-full px-2 text-[0.85rem] text-ink-soft hover:bg-danger/[0.06] hover:text-danger sm:px-3">
+                          <Trash2 className="h-4 w-4" strokeWidth={1.6} /> <span className="max-sm:hidden">Remove</span>
+                        </button>
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+
+          <aside className="min-w-0 lg:col-span-4">
+            <div ref={summary} className="grid grid-cols-[minmax(0,1fr)] gap-5 rounded-[1.5rem] border border-line bg-surface p-5 sm:p-6 lg:sticky lg:top-[calc(var(--header-end)+1rem)] lg:transition-[top] lg:duration-500">
+              <h2 className="display-sm">Order summary</h2>
+              <PincodeBox cart={cart} />
+              <div className="border-t border-line pt-5">
+                <Totals cart={cart} />
+              </div>
+              <div className="border-t border-line pt-2">
+                <CouponBox cart={cart} />
+              </div>
+              {checkout('w-full')}
+              {blocked && <p className="-mt-2 text-center text-[0.82rem] text-danger">Fix the items marked in red to continue.</p>}
+              <p className="flex items-center justify-center gap-2 text-center text-[0.78rem] text-muted">
+                <ShieldCheck className="h-4 w-4 shrink-0" /> Secure checkout: UPI, cards, net banking{cart.payment.cod.available ? ' or cash on delivery' : ''}
+              </p>
             </div>
-          )}
-          <ul className="divide-y divide-line border-y border-line">
-            {cart.items.map((item) => (
-              <li key={item.id} className="grid grid-cols-[96px_1fr] gap-5 py-6 sm:grid-cols-[140px_1fr]">
-                <Link href={`/products/${item.slug}`} className="relative aspect-[4/5] overflow-hidden bg-paper-2">
-                  <Img image={item.image} sizes="140px" className="object-cover" />
-                </Link>
-                <div className="grid content-start gap-2">
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="min-w-0">
-                      <Link href={`/products/${item.slug}`} className="font-medium hover:text-accent">
-                        {item.name}
-                      </Link>
-                      <p className="text-[0.85rem] text-muted">{item.variantTitle}</p>
-                      <p className="text-[0.78rem] text-muted">SKU {item.sku}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="tabular">{inr(item.lineTotal)}</p>
-                      {item.quantity > 1 && <p className="text-[0.78rem] text-muted tabular">{inr(item.unitPrice)} each</p>}
-                    </div>
-                  </div>
-                  {item.notices.length > 0 && (
-                    <p className="flex items-center gap-2 text-[0.85rem] text-danger">
-                      <AlertCircle className="h-4 w-4" />
-                      {item.notices.includes('OUT_OF_STOCK') || item.notices.includes('UNAVAILABLE')
-                        ? 'No longer available. Remove it to continue.'
-                        : `Only ${item.maxQuantity} available. Reduce the quantity to continue.`}
-                    </p>
-                  )}
-                  {item.installationIncluded && <p className="text-[0.82rem] text-ink-soft">Installation included</p>}
-                  {item.leadTimeDays > 0 && <p className="text-[0.82rem] text-ink-soft">Made to order: allow {item.leadTimeDays} extra days</p>}
-                  <div className="mt-2 flex flex-wrap items-center gap-4">
-                    <div className="flex items-center rounded-full border border-line-strong">
-                      <button className="grid h-9 w-9 place-items-center disabled:opacity-30" disabled={busy || item.quantity <= 1} onClick={() => update(item.id, item.quantity - 1)} aria-label={`Reduce quantity of ${item.name}`}>
-                        <Minus className="h-3.5 w-3.5" />
-                      </button>
-                      <span className="w-6 text-center text-[0.9rem] tabular">{item.quantity}</span>
-                      <button className="grid h-9 w-9 place-items-center disabled:opacity-30" disabled={busy || item.quantity >= Math.max(1, item.maxQuantity)} onClick={() => update(item.id, item.quantity + 1)} aria-label={`Increase quantity of ${item.name}`}>
-                        <Plus className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                    <button
-                      onClick={async () => {
-                        toggleWishlist(item.productId, item.name);
-                        await remove(item.id);
-                      }}
-                      className="text-[0.85rem] text-ink-soft underline-offset-4 hover:underline"
-                    >
-                      Save for later
-                    </button>
-                    <button onClick={() => remove(item.id)} className="flex items-center gap-1.5 text-[0.85rem] text-ink-soft hover:text-danger">
-                      <Trash2 className="h-3.5 w-3.5" /> Remove
-                    </button>
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <aside className="lg:col-span-4">
-          <div className="grid gap-6 rounded-xl border border-line bg-surface p-6 lg:sticky lg:top-24">
-            <h2 className="display-sm">Order summary</h2>
-
-            <form
-              className="grid gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (/^[1-9]\d{5}$/.test(pin)) setPincode(pin);
-              }}
-            >
-              <label htmlFor="cart-pin" className="text-[0.82rem] font-medium text-ink-soft">
-                Delivery pincode
-              </label>
-              <div className="flex gap-2">
-                <input id="cart-pin" inputMode="numeric" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} className="h-11 min-w-0 flex-1 rounded-md border border-line-strong bg-paper px-3" placeholder="6-digit pincode" />
-                <Button type="submit" variant="secondary" size="sm" className="h-11">
-                  Check
-                </Button>
-              </div>
-              {cart.delivery?.serviceable && cart.delivery.estimate && (
-                <p className="text-[0.82rem] text-success">
-                  Delivers to {cart.delivery.city ?? cart.delivery.pincode}, {arrivalRange(cart.delivery.estimate.from, cart.delivery.estimate.to)}
-                </p>
-              )}
-              {cart.delivery && !cart.delivery.serviceable && <p className="text-[0.82rem] text-danger">We don’t deliver to {cart.delivery.pincode} yet.</p>}
-            </form>
-
-            {cart.coupon?.valid ? (
-              <div className="flex items-center justify-between rounded-md bg-accent-soft px-4 py-3 text-[0.88rem] text-accent-strong">
-                <span className="flex items-center gap-2">
-                  <Tag className="h-4 w-4" /> {cart.coupon.message}
-                </span>
-                <button onClick={removeCoupon} aria-label="Remove coupon" className="p-1">
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            ) : (
-              <form
-                className="grid gap-2"
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  if (!code.trim()) return;
-                  setApplying(true);
-                  setCouponError(await applyCoupon(code.trim()));
-                  setApplying(false);
-                }}
-              >
-                <label htmlFor="coupon" className="text-[0.82rem] font-medium text-ink-soft">
-                  Coupon code
-                </label>
-                <div className="flex gap-2">
-                  <input id="coupon" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} className="h-11 min-w-0 flex-1 rounded-md border border-line-strong bg-paper px-3 uppercase tracking-wider" placeholder="e.g. WELCOME10" />
-                  <Button type="submit" variant="secondary" size="sm" className="h-11" loading={applying}>
-                    Apply
-                  </Button>
-                </div>
-                {couponError && <p className="text-[0.82rem] text-danger">{couponError}</p>}
-              </form>
-            )}
-
-            <dl className="grid gap-3 border-t border-line pt-5 text-[0.92rem]">
-              <Row label={`Subtotal (${cart.itemCount} ${cart.itemCount === 1 ? 'item' : 'items'})`} value={inr(s.subtotal)} />
-              {s.savings > 0 && <Row label="You save on MRP" value={`−${inr(s.savings)}`} tone="clay" />}
-              {s.discount > 0 && <Row label="Coupon discount" value={`−${inr(s.discount)}`} tone="accent" />}
-              <Row label="Delivery and installation" value={cart.delivery?.serviceable ? (s.delivery === 0 ? 'Free' : inr(s.delivery)) : 'Calculated at checkout'} />
-              <div className="flex items-baseline justify-between border-t border-line pt-4">
-                <dt className="font-medium">Total</dt>
-                <dd className="text-xl font-medium tabular">{inr(s.total)}</dd>
-              </div>
-              <p className="-mt-1 text-[0.78rem] text-muted">Includes {inr(s.taxIncluded)} GST</p>
-            </dl>
-
-            <ButtonLink href="/checkout" size="lg" aria-disabled={blocked} className={blocked ? 'pointer-events-none opacity-45' : ''}>
-              Checkout
-            </ButtonLink>
-            {blocked && <p className="-mt-3 text-center text-[0.82rem] text-danger">Fix the items marked above to continue.</p>}
-            <p className="flex items-center justify-center gap-2 text-[0.78rem] text-muted">
-              <ShieldCheck className="h-4 w-4" /> Secure checkout · UPI, cards, net banking{cart.payment.cod.available ? ' or cash on delivery' : ''}
-            </p>
-          </div>
-        </aside>
+          </aside>
+        </div>
       </div>
-    </div>
+
+      <GoesWith cart={cart} />
+
+      <div aria-hidden={!showBar} inert={!showBar} className={clsx('fixed inset-x-0 bottom-0 z-40 border-t border-line bg-paper/95 backdrop-blur-xl transition-transform duration-500 ease-[var(--ease-out-soft)] lg:hidden', showBar ? 'translate-y-0' : 'translate-y-full')}>
+        <div className="container-x flex items-center justify-between gap-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div>
+            <p className="text-[0.76rem] text-muted">{cart.delivery?.serviceable ? 'Total' : 'Total before delivery'}</p>
+            <p className="text-[1.15rem] font-medium tabular">{inr(cart.summary.total)}</p>
+          </div>
+          {checkout('h-12 px-9')}
+        </div>
+      </div>
+    </>
   );
 }
 
-function Row({ label, value, tone }: { label: string; value: string; tone?: 'clay' | 'accent' }) {
+function PincodeBox({ cart }: { cart: Cart }) {
+  const { pincode, setPincode } = useSaved();
+  const [pin, setPin] = useState(pincode ?? '');
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => setPin(pincode ?? ''), [pincode]);
+  const d = cart.delivery;
   return (
-    <div className="flex items-baseline justify-between gap-4">
-      <dt className="text-ink-soft">{label}</dt>
-      <dd className={`tabular ${tone === 'clay' ? 'text-clay' : tone === 'accent' ? 'text-accent' : ''}`}>{value}</dd>
-    </div>
+    <form
+      className="grid grid-cols-[minmax(0,1fr)] gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (/^[1-9]\d{5}$/.test(pin)) setPincode(pin);
+        else setError('Enter a valid 6-digit pincode.');
+      }}
+    >
+      <label htmlFor="cart-pin" className="text-[0.82rem] font-medium text-ink-soft">
+        Delivery pincode
+      </label>
+      <div className="flex gap-2">
+        <input
+          id="cart-pin"
+          inputMode="numeric"
+          autoComplete="postal-code"
+          maxLength={6}
+          value={pin}
+          aria-invalid={error ? true : undefined}
+          onChange={(e) => {
+            setPin(e.target.value.replace(/\D/g, ''));
+            setError(null);
+          }}
+          className="h-11 min-w-0 flex-1 rounded-md border border-line-strong bg-paper px-3"
+          placeholder="6-digit pincode"
+        />
+        <Button type="submit" variant="secondary" size="sm" className="h-11">
+          Check
+        </Button>
+      </div>
+      <div aria-live="polite" className="text-[0.84rem]">
+        {error ? (
+          <p className="text-danger">{error}</p>
+        ) : d && !d.serviceable ? (
+          <p className="text-danger">{d.reason === 'INVALID' ? `${d.pincode} isn’t a valid pincode.` : `We don’t deliver to ${d.pincode} yet.`}</p>
+        ) : d?.estimate ? (
+          <p className="text-success">
+            Delivery to {d.city ?? d.pincode}: {arrivalRange(d.estimate.from, d.estimate.to)}
+          </p>
+        ) : null}
+      </div>
+    </form>
+  );
+}
+
+/** Pieces the shop has paired with what is in the cart. */
+function GoesWith({ cart }: { cart: Cart }) {
+  const [items, setItems] = useState<ProductCard[]>([]);
+  const slug = cart.items[0]?.slug;
+  useEffect(() => {
+    if (!slug) return;
+    let live = true;
+    call<ProductDetail>(`/store/products/${slug}`)
+      .then((p) => live && setItems(p.completeTheLook ?? []))
+      .catch(() => live && setItems([]));
+    return () => {
+      live = false;
+    };
+  }, [slug]);
+  const inCart = new Set(cart.items.map((i) => i.productId));
+  const show = items.filter((p) => !inCart.has(p.id));
+  if (!show.length) return null;
+  return (
+    <section className="pb-14 pt-4 lg:pb-20" aria-label="Goes well with your cart">
+      <h2 className="container-x display-md">Goes well with your cart</h2>
+      <ProductRail products={show} className="mt-6" />
+    </section>
   );
 }

@@ -66,7 +66,7 @@ function chatId(fresh = false): string {
   }
 }
 
-export function ChatPanel({ onClose, closing, raised }: { onClose: () => void; closing: boolean; raised: boolean }) {
+export function ChatPanel({ onClose, closing, raised, leftSide }: { onClose: () => void; closing: boolean; raised: boolean; leftSide?: boolean }) {
   const settings = useSettings();
   const { user, ready } = useSession();
   // The page may have been built before AI was switched on or off, so ask each time the chat opens.
@@ -303,7 +303,7 @@ export function ChatPanel({ onClose, closing, raised }: { onClose: () => void; c
       tabIndex={-1}
       data-closing={closing || undefined}
       onKeyDown={(e) => e.key === 'Escape' && onClose()}
-      className={`fixed inset-x-0 bottom-0 z-[65] h-[88svh] ios-panel overflow-hidden rounded-t-[2.25rem] outline-none sm:inset-x-auto sm:bottom-[var(--chat-bottom)] sm:right-4 sm:h-[min(44.5rem,calc(100svh-var(--chat-bottom)-1rem))] sm:w-[25.5rem] sm:rounded-[2.25rem] lg:right-6 ${
+      className={`fixed inset-x-0 bottom-0 z-[65] h-[88svh] ios-panel overflow-hidden rounded-t-[2.25rem] outline-none sm:inset-x-auto sm:bottom-[var(--chat-bottom)] sm:right-4 sm:h-[min(44.5rem,calc(100svh-var(--chat-bottom)-1rem))] sm:w-[25.5rem] sm:rounded-[2.25rem] ${leftSide ? 'lg:left-6 lg:right-auto lg:[transform-origin:2.6rem_calc(100%+3.4rem)]' : 'lg:right-6'} ${
         // On larger screens it sits just above the character, which stays in view.
         raised ? '[--chat-bottom:10.75rem] lg:[--chat-bottom:12rem]' : '[--chat-bottom:5.75rem] lg:[--chat-bottom:7.5rem]'
       }`}
