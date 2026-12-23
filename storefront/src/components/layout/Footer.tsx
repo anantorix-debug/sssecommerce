@@ -7,8 +7,8 @@ import { NewsletterForm } from './NewsletterForm';
 export function Footer({ settings }: { settings: PublicSettings }) {
   const year = new Date().getFullYear();
   return (
-    <footer className="mt-24 bg-ink text-paper">
-      <div className="container-x grid gap-14 py-16 lg:grid-cols-12 lg:py-20">
+    <footer className="mt-16 bg-ink lg:mt-24 text-paper">
+      <div className="container-x grid gap-12 py-14 lg:grid-cols-12 lg:py-20">
         <div className="grid content-start gap-6 lg:col-span-5">
           <Link href="/" className="logo-link block w-fit" aria-label={`${settings.store.name} home`}>
             <Logo tone="white" alt="" className="h-16" />
@@ -27,7 +27,7 @@ export function Footer({ settings }: { settings: PublicSettings }) {
               {settings.store.address}
             </p>
           </div>
-          <div className="max-w-md">
+          <div className="footer-newsletter max-w-md">
             <p className="mb-3 text-[0.9rem] font-medium">New pieces, first. One email a month.</p>
             <NewsletterForm dark />
           </div>

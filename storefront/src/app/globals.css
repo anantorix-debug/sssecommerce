@@ -522,3 +522,6 @@
 @keyframes chat-hint-float { 50% { transform: translateY(-5px); } }
 @keyframes jelly-wobble { 0%, 100% { transform: scale(1, 1); } 30% { transform: scale(1.035, 0.965) translateY(1px); } 65% { transform: scale(0.97, 1.03) translateY(-1px); } }
 @keyframes jelly-squish { 0% { transform: scale(1); } 20% { transform: scale(1.16, 0.86); } 42% { transform: scale(0.9, 1.12); } 62% { transform: scale(1.07, 0.95); } 82% { transform: scale(0.98, 1.02); } 100% { transform: scale(1); } }
+
+/* The homepage has its own sign-up just above the footer, so the footer's copy steps aside there. */
+body:has(#home-newsletter) .footer-newsletter { display: none; }

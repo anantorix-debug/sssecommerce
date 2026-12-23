@@ -1,8 +1,9 @@
-import { ArrowRight, ArrowUpRight, CalendarDays, RotateCcw, ShieldCheck, Wrench } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, CalendarDays, Clock, MapPin, Phone, RotateCcw, ShieldCheck, Wrench } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
-import type { Guide, Img as ImgData, Look, ProductCard as Card, Room } from '@/lib/types';
+import type { Guide, Img as ImgData, Look, ProductCard as Card, PublicSettings, Room } from '@/lib/types';
 import { NewsletterForm } from '../layout/NewsletterForm';
+import { ScrollScene } from '../motion/ScrollScene';
 import { ProductRail } from '../product/ProductRail';
 import { LookScene } from '../product/LookScene';
 import { ButtonLink } from '../ui/Button';
@@ -11,58 +12,50 @@ import { SectionHeader, Stars } from '../ui/misc';
 
 export function RoomsSection({ data }: { data: { eyebrow?: string; title: string; subtitle?: string; rooms: Room[] } }) {
   return (
-    <section id="after-hero" className="container-x py-20 lg:py-28">
+    <ScrollScene id="after-hero" className="container-x py-14 lg:py-24">
       <SectionHeader eyebrow={data.eyebrow} title={data.title} subtitle={data.subtitle} className="reveal" action={<Link href="/rooms" className="link-underline text-[0.92rem] font-medium">All rooms</Link>} />
-      <div className="no-scrollbar -mx-[clamp(1rem,4vw,3rem)] mt-12 flex snap-x snap-mandatory gap-4 overflow-x-auto px-[clamp(1rem,4vw,3rem)] md:mx-0 md:grid md:grid-cols-4 md:gap-6 md:overflow-visible md:px-0">
+      <div className="no-scrollbar -mx-[clamp(1rem,4vw,3rem)] mt-8 flex snap-x snap-mandatory scroll-px-[clamp(1rem,4vw,3rem)] gap-3 overflow-x-auto px-[clamp(1rem,4vw,3rem)] lg:mx-0 lg:mt-12 lg:grid lg:grid-cols-4 lg:gap-5 lg:overflow-visible lg:px-0">
         {data.rooms.map((r, i) => (
-          <Link
-            key={r.slug}
-            href={`/rooms/${r.slug}`}
-            className={`reveal group relative block w-[72vw] shrink-0 snap-start sm:w-[44vw] md:w-auto ${i % 2 === 1 ? 'md:mt-16' : ''}`}
-            style={{ '--reveal-delay': `${i * 90}ms` } as React.CSSProperties}
-          >
-            <div className="relative aspect-[3/4] overflow-hidden bg-paper-2">
-              {r.image && (
-                <Image src={r.image} alt={`${r.name} styled with our furniture`} fill sizes="(min-width: 768px) 24vw, 72vw" className="object-cover transition-transform duration-[1.2s] ease-[var(--ease-out-soft)] group-hover:scale-[1.05]" />
-              )}
-              <div className="absolute inset-0 bg-[linear-gradient(180deg,transparent_55%,rgb(10_9_8/0.55))]" />
-              <div className="absolute inset-x-0 bottom-0 flex items-end justify-between p-5 text-white">
-                <div>
-                  <p className="display-sm text-[1.5rem]">{r.name}</p>
-                  {r.tagline && <p className="mt-1 text-[0.85rem] text-white/80">{r.tagline}</p>}
-                </div>
-                <span className="grid h-10 w-10 place-items-center rounded-full border border-white/40 transition-colors group-hover:bg-white group-hover:text-ink">
-                  <ArrowUpRight className="h-4 w-4" strokeWidth={1.6} />
-                </span>
+          <Link key={r.slug} href={`/rooms/${r.slug}`} data-clip className={`group relative block aspect-[3/4] w-[68vw] shrink-0 snap-start overflow-hidden rounded-[1.25rem] bg-paper-2 outline-offset-4 sm:w-[38vw] lg:w-auto ${i % 2 === 1 ? 'lg:mt-14' : ''}`}>
+            {r.image && (
+              <Image src={r.image} alt="" fill sizes="(min-width: 1024px) 24vw, (min-width: 640px) 38vw, 68vw" className="object-cover transition-[scale] duration-[1.2s] ease-[var(--ease-out-soft)] group-hover:scale-[1.05]" />
+            )}
+            <div className="absolute inset-0 bg-[linear-gradient(180deg,transparent_50%,rgb(10_9_8/0.68))]" />
+            <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-5 text-white">
+              <div>
+                <h3 className="display-sm text-[1.5rem]">{r.name}</h3>
+                {r.tagline && <p className="mt-1 text-[0.85rem] text-white/85">{r.tagline}</p>}
               </div>
+              <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/40 transition-colors duration-300 group-hover:bg-white group-hover:text-ink">
+                <ArrowUpRight className="h-4 w-4" strokeWidth={1.6} />
+              </span>
             </div>
           </Link>
         ))}
       </div>
-    </section>
+    </ScrollScene>
   );
 }
 
+/** An editorial spread: one wide photo, with the story on a card that overlaps its edge. */
 export function CollectionStory({ data }: { data: { eyebrow?: string; title: string; body: string; image: ImgData | null; secondaryImage: ImgData | null; collection: { name: string; slug: string } | null } }) {
   return (
-    <section className="overflow-hidden bg-paper-2 py-20 lg:py-32">
-      <div className="container-x grid items-center gap-12 lg:grid-cols-12 lg:gap-8">
-        <div className="relative lg:col-span-7">
-          <div className="reveal relative aspect-[5/4] overflow-hidden">
-            <div className="parallax-img absolute inset-0">
-              <Img image={data.image} sizes="(min-width: 1024px) 58vw, 100vw" className="object-cover" />
-            </div>
+    <section className="container-x py-14 lg:py-24">
+      <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-12">
+        <div className="reveal relative aspect-[4/3] overflow-hidden rounded-[1.5rem] bg-paper-2 sm:aspect-[16/9] lg:col-span-12 lg:col-start-1 lg:row-start-1 lg:aspect-[2/1] lg:rounded-[2rem]">
+          <div className="parallax-img absolute inset-0">
+            <Img image={data.image} sizes="(min-width: 1440px) 1340px, 96vw" className="object-cover" />
           </div>
+        </div>
+        <div className="reveal relative z-10 mx-3 -mt-14 grid content-center gap-5 rounded-[1.5rem] bg-surface p-6 shadow-[0_30px_70px_-40px_rgb(25_23_20/0.45)] sm:mx-10 sm:p-9 lg:col-span-5 lg:col-start-8 lg:row-start-1 lg:mx-0 lg:-mb-12 lg:mr-10 lg:mt-0 lg:self-end lg:p-10" style={{ '--reveal-delay': '160ms' } as React.CSSProperties}>
           {data.secondaryImage && (
-            <div className="reveal absolute -bottom-10 right-4 hidden aspect-square w-[38%] overflow-hidden border-[10px] border-paper-2 md:block lg:-right-12" style={{ '--reveal-delay': '200ms' } as React.CSSProperties}>
-              <Img image={data.secondaryImage} sizes="22vw" className="object-cover" />
+            <div className="relative hidden aspect-[3/1] overflow-hidden rounded-xl bg-paper-2 lg:block">
+              <Img image={data.secondaryImage} sizes="30vw" className="object-cover" />
             </div>
           )}
-        </div>
-        <div className="reveal grid gap-6 lg:col-span-4 lg:col-start-9">
           {data.eyebrow && <p className="eyebrow">{data.eyebrow}</p>}
-          <h2 className="display-lg">{data.title}</h2>
-          <p className="text-[1.05rem] leading-relaxed text-ink-soft">{data.body}</p>
+          <h2 className="display-md">{data.title}</h2>
+          <p className="leading-relaxed text-ink-soft">{data.body}</p>
           {data.collection && (
             <ButtonLink href={`/collections/${data.collection.slug}`} variant="secondary" className="justify-self-start">
               Explore {data.collection.name}
@@ -76,9 +69,9 @@ export function CollectionStory({ data }: { data: { eyebrow?: string; title: str
 
 export function LookSection({ data }: { data: { eyebrow?: string; title: string; subtitle?: string; look: Look } }) {
   return (
-    <section className="container-x py-20 lg:py-28">
+    <section className="container-x py-14 lg:py-24">
       <SectionHeader eyebrow={data.eyebrow} title={data.title} subtitle={data.subtitle} className="reveal" />
-      <div className="reveal mt-10">
+      <div className="reveal mt-8 lg:mt-10">
         <LookScene look={data.look} hideHeading />
       </div>
     </section>
@@ -87,33 +80,37 @@ export function LookSection({ data }: { data: { eyebrow?: string; title: string;
 
 export function RailSection({ data }: { data: { eyebrow?: string; title: string; href?: string; products: Card[] } }) {
   return (
-    <section className="py-20 lg:py-24">
+    <section className="py-12 lg:py-20">
       <div className="container-x">
         <SectionHeader eyebrow={data.eyebrow} title={data.title} className="reveal" action={data.href ? <Link href={data.href} className="link-underline text-[0.92rem] font-medium">Shop all</Link> : undefined} />
       </div>
-      <ProductRail products={data.products} className="mt-10" />
+      <ProductRail products={data.products} className="mt-7 lg:mt-10" />
     </section>
   );
 }
 
+/** What the furniture is made of: photo panels on larger screens, short rows on phones. */
 export function MaterialsSection({ data }: { data: { eyebrow?: string; title: string; items: { title: string; body: string; image: ImgData | null }[] } }) {
   return (
-    <section className="container-x py-20 lg:py-28">
-      <SectionHeader eyebrow={data.eyebrow} title={data.title} className="reveal" />
-      <div className="mt-12 grid gap-10 md:grid-cols-3 md:gap-6">
-        {data.items.map((item, i) => (
-          <article key={item.title} className="reveal grid content-start gap-5" style={{ '--reveal-delay': `${i * 110}ms` } as React.CSSProperties}>
-            <div className="relative aspect-[4/5] overflow-hidden bg-paper-2">
-              <Img image={item.image} sizes="(min-width: 768px) 30vw, 100vw" className="object-cover" />
-            </div>
-            <div className="grid gap-2 pr-6">
-              <h3 className="display-sm">{item.title}</h3>
-              <p className="text-ink-soft">{item.body}</p>
-            </div>
-          </article>
-        ))}
+    <ScrollScene className="bg-ink py-14 text-paper lg:py-24">
+      <div className="container-x">
+        <SectionHeader eyebrow={data.eyebrow} title={data.title} className="reveal [&_.eyebrow]:text-brass-soft" />
+        <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-5 md:mt-12 md:grid-cols-3">
+          {data.items.map((item) => (
+            <article key={item.title} className="group relative grid grid-cols-[104px_minmax(0,1fr)] items-center gap-4 md:block">
+              <div data-clip className="relative aspect-square overflow-hidden rounded-[1.25rem] bg-white/10 md:aspect-[4/5]">
+                <Img image={item.image} alt="" sizes="(min-width: 768px) 30vw, 104px" className="object-cover transition-[scale] duration-[1.2s] ease-[var(--ease-out-soft)] group-hover:scale-[1.04]" />
+                <div className="absolute inset-0 hidden bg-[linear-gradient(180deg,transparent_35%,rgb(10_9_8/0.85))] md:block" />
+              </div>
+              <div className="grid gap-1.5 md:absolute md:inset-x-0 md:bottom-0 md:p-6 lg:p-7">
+                <h3 className="display-sm text-white">{item.title}</h3>
+                <p className="text-[0.92rem] leading-relaxed text-white/80">{item.body}</p>
+              </div>
+            </article>
+          ))}
+        </div>
       </div>
-    </section>
+    </ScrollScene>
   );
 }
 
@@ -122,15 +119,15 @@ const ICONS = { calendar: CalendarDays, wrench: Wrench, rotate: RotateCcw, shiel
 export function PromiseStrip({ data }: { data: { items: { title: string; body: string; icon: keyof typeof ICONS }[] } }) {
   return (
     <section className="border-y border-line bg-surface">
-      <div className="container-x grid divide-y divide-line sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
+      <div className="container-x grid grid-cols-2 gap-x-4 gap-y-7 py-8 lg:grid-cols-4 lg:gap-0 lg:divide-x lg:divide-line lg:py-9">
         {data.items.map((item) => {
           const Icon = ICONS[item.icon] ?? ShieldCheck;
           return (
-            <div key={item.title} className="flex gap-4 py-7 sm:px-2 lg:px-8 lg:first:pl-0">
+            <div key={item.title} className="grid content-start gap-3 lg:flex lg:gap-4 lg:px-7 lg:first:pl-0 lg:last:pr-0">
               <Icon className="mt-0.5 h-6 w-6 shrink-0 text-accent" strokeWidth={1.4} />
               <div>
-                <p className="font-medium">{item.title}</p>
-                <p className="mt-1 text-[0.88rem] leading-relaxed text-ink-soft">{item.body}</p>
+                <h3 className="font-medium">{item.title}</h3>
+                <p className="mt-1 text-[0.86rem] leading-relaxed text-ink-soft">{item.body}</p>
               </div>
             </div>
           );
@@ -141,15 +138,17 @@ export function PromiseStrip({ data }: { data: { items: { title: string; body: s
 }
 
 export function ReviewsSection({ data }: { data: { eyebrow?: string; title: string; reviews: { id: string; rating: number; title: string; body: string; author: string; product: { name: string; slug: string } }[] } }) {
-  if (!data.reviews.length) return null;
+  // The same words from the same person, once.
+  const reviews = data.reviews.filter((r, i, all) => all.findIndex((x) => x.author === r.author && x.title === r.title && x.body === r.body) === i);
+  if (!reviews.length) return null;
   return (
-    <section className="py-20 lg:py-28">
+    <section className="py-14 lg:py-24">
       <div className="container-x">
         <SectionHeader eyebrow={data.eyebrow} title={data.title} className="reveal" />
       </div>
-      <div className="no-scrollbar mt-10 flex snap-x gap-5 overflow-x-auto px-[clamp(1rem,4vw,3rem)] pb-2">
-        {data.reviews.map((r) => (
-          <figure key={r.id} className="reveal grid w-[82vw] shrink-0 snap-start content-between gap-6 border border-line bg-surface p-7 sm:w-[420px]">
+      <div className="no-scrollbar mx-auto mt-8 flex max-w-[90rem] snap-x scroll-px-[clamp(1rem,4vw,3rem)] gap-4 overflow-x-auto px-[clamp(1rem,4vw,3rem)] pb-2 lg:mt-10 lg:gap-5">
+        {reviews.map((r) => (
+          <figure key={r.id} className="reveal grid w-[82vw] shrink-0 snap-start content-between gap-6 rounded-[1.25rem] border border-line bg-surface p-6 sm:w-[420px] sm:p-7">
             <div className="grid gap-4">
               <Stars value={r.rating} size={15} />
               <blockquote className="grid gap-2">
@@ -172,25 +171,25 @@ export function ReviewsSection({ data }: { data: { eyebrow?: string; title: stri
 
 export function GuidesSection({ data }: { data: { eyebrow?: string; title: string; guides: Guide[] } }) {
   return (
-    <section className="container-x py-20 lg:py-24">
+    <section className="container-x py-14 lg:py-24">
       <SectionHeader eyebrow={data.eyebrow} title={data.title} className="reveal" action={<Link href="/guides" className="link-underline text-[0.92rem] font-medium">All guides</Link>} />
-      <div className="mt-10 grid gap-8 md:grid-cols-3">
-        {data.guides.map((g, i) => <GuideCard key={g.slug} guide={g} delay={i * 100} />)}
+      <div className="mt-8 grid gap-5 md:grid-cols-3 md:gap-8 lg:mt-10">
+        {data.guides.map((g, i) => <GuideCard key={g.slug} guide={g} delay={i * 100} compact />)}
       </div>
     </section>
   );
 }
 
-export function GuideCard({ guide: g, delay = 0 }: { guide: Guide; delay?: number }) {
+export function GuideCard({ guide: g, delay = 0, compact }: { guide: Guide; delay?: number; /** Small photo beside the text on phones. */ compact?: boolean }) {
   return (
-    <Link href={`/guides/${g.slug}`} className="reveal group grid content-start gap-4" style={{ '--reveal-delay': `${delay}ms` } as React.CSSProperties}>
-      <div className="relative aspect-[16/10] overflow-hidden bg-paper-2">
+    <Link href={`/guides/${g.slug}`} className={`reveal group grid content-start gap-4 ${compact ? 'max-md:grid-cols-[112px_minmax(0,1fr)] max-md:items-center' : ''}`} style={{ '--reveal-delay': `${delay}ms` } as React.CSSProperties}>
+      <div className={`relative aspect-[16/10] overflow-hidden rounded-[1.25rem] bg-paper-2 ${compact ? 'max-md:aspect-square' : ''}`}>
         <Img image={g.cover} sizes="(min-width: 768px) 30vw, 100vw" className="object-cover transition-transform duration-700 group-hover:scale-[1.04]" />
       </div>
       <div className="grid gap-2">
         <p className="text-[0.78rem] text-muted">{g.readMinutes} min read</p>
         <h3 className="display-sm group-hover:text-accent">{g.title}</h3>
-        {g.excerpt && <p className="text-[0.92rem] text-ink-soft">{g.excerpt}</p>}
+        {g.excerpt && <p className={`text-[0.92rem] text-ink-soft ${compact ? 'max-md:hidden' : ''}`}>{g.excerpt}</p>}
         <span className="mt-1 flex items-center gap-1.5 text-[0.88rem] font-medium">
           Read the guide <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" strokeWidth={1.6} />
         </span>
@@ -199,10 +198,51 @@ export function GuideCard({ guide: g, delay = 0 }: { guide: Guide; delay?: numbe
   );
 }
 
+/** Where to see the furniture in person, from the shop's own settings. */
+export function ShowroomSection({ store }: { store: PublicSettings['store'] }) {
+  if (!store.address) return null;
+  const tel = store.phone.replace(/[^\d+]/g, '');
+  return (
+    <section className="container-x py-12 lg:py-20" aria-labelledby="showroom">
+      <div className="reveal grid grid-cols-[minmax(0,1fr)] gap-8 rounded-[1.5rem] border border-line bg-surface p-6 sm:p-9 lg:grid-cols-12 lg:items-center lg:rounded-[2rem] lg:p-12">
+        <div className="grid gap-4 lg:col-span-6">
+          <p className="eyebrow">Visit us</p>
+          <h2 id="showroom" className="display-lg">Sit on it before you buy it</h2>
+          <p className="max-w-lg leading-relaxed text-ink-soft">See the woods and fabrics in person, bring your room measurements, and ask us about custom sizes.</p>
+          <div className="mt-1 flex flex-wrap gap-3">
+            <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${store.name}, ${store.address}`)}`} target="_blank" rel="noopener noreferrer" className="inline-flex h-12 items-center gap-2 rounded-full bg-ink px-6 text-[0.95rem] font-medium text-paper transition-colors hover:bg-accent">
+              Get directions <ArrowUpRight aria-hidden className="h-4 w-4" strokeWidth={1.8} />
+              <span className="sr-only">(opens Google Maps in a new tab)</span>
+            </a>
+            <a href={`tel:${tel}`} className="inline-flex h-12 items-center rounded-full border border-line-strong px-6 text-[0.95rem] font-medium transition-colors hover:border-ink">
+              Call us
+            </a>
+          </div>
+        </div>
+        <dl className="grid gap-5 border-t border-line pt-7 lg:col-span-5 lg:col-start-8 lg:border-l lg:border-t-0 lg:pl-10 lg:pt-0">
+          {[
+            { icon: MapPin, label: 'Showroom', value: store.address },
+            { icon: Clock, label: 'Open', value: store.supportHours },
+            { icon: Phone, label: 'Phone', value: store.phone },
+          ].map((f) => (
+            <div key={f.label} className="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-4">
+              <f.icon aria-hidden className="mt-0.5 h-5 w-5 text-accent" strokeWidth={1.5} />
+              <div>
+                <dt className="text-[0.8rem] text-muted">{f.label}</dt>
+                <dd className="mt-0.5 leading-relaxed">{f.value}</dd>
+              </div>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </section>
+  );
+}
+
 export function NewsletterSection({ data }: { data: { title: string; body: string } }) {
   return (
-    <section className="container-x pt-8">
-      <div className="reveal grid items-center gap-8 border-t border-line pt-16 lg:grid-cols-2">
+    <section id="home-newsletter" className="container-x pt-4">
+      <div className="reveal grid grid-cols-[minmax(0,1fr)] items-center gap-7 border-t border-line pt-12 lg:grid-cols-2 lg:pt-16">
         <div className="grid gap-3">
           <h2 className="display-lg">{data.title}</h2>
           <p className="max-w-md text-ink-soft">{data.body}</p>

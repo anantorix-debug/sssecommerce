@@ -33,8 +33,8 @@ export function LookScene({ look, compact, hideHeading }: { look: Look; compact?
   };
 
   return (
-    <div className="grid gap-8 lg:grid-cols-12 lg:gap-10">
-      <div className={clsx('relative overflow-hidden bg-paper-2 lg:col-span-8', compact ? 'aspect-[4/3]' : 'aspect-[4/3] lg:aspect-[16/11]')}>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-7 lg:grid-cols-12 lg:gap-10">
+      <div className={clsx('relative overflow-hidden rounded-[1.25rem] bg-paper-2 lg:col-span-8 lg:rounded-[1.5rem]', compact ? 'aspect-[4/3]' : 'aspect-[4/3] lg:aspect-[16/11]')}>
         <Img image={look.image} sizes="(min-width: 1024px) 64vw, 100vw" className="object-cover" />
         {look.hotspots.map((h, i) => (
           <div key={h.id} className="absolute" style={{ left: `${h.x}%`, top: `${h.y}%` }}>
@@ -54,13 +54,13 @@ export function LookScene({ look, compact, hideHeading }: { look: Look; compact?
               <Link
                 href={`/products/${h.product.slug}`}
                 className={clsx(
-                  'absolute z-10 hidden w-60 gap-3 rounded-lg bg-paper p-2.5 shadow-[0_18px_40px_rgb(0_0_0/0.25)] animate-[fade-in_.2s_ease-out] sm:flex',
+                  'absolute z-10 hidden w-60 gap-3 rounded-xl bg-paper p-2.5 shadow-[0_18px_40px_rgb(0_0_0/0.25)] animate-[fade-in_.2s_ease-out] sm:flex',
                   h.x > 60 ? 'right-5' : 'left-5',
                   h.y > 60 ? 'bottom-5' : 'top-5',
                 )}
                 onMouseLeave={() => setActive(null)}
               >
-                <div className="relative h-16 w-16 shrink-0 overflow-hidden bg-paper-2">
+                <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-md bg-paper-2">
                   {h.product.image && <Image src={h.product.image.url} alt="" fill sizes="64px" className="object-cover" />}
                 </div>
                 <div className="min-w-0 py-0.5">
@@ -76,7 +76,7 @@ export function LookScene({ look, compact, hideHeading }: { look: Look; compact?
         ))}
       </div>
 
-      <div className="grid content-start gap-6 lg:col-span-4">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6 lg:col-span-4 lg:content-center">
         <div>
           {!hideHeading && <p className="display-sm">{look.name}</p>}
           {look.description && <p className={hideHeading ? 'text-[1.02rem] text-ink-soft' : 'mt-2 text-ink-soft'}>{look.description}</p>}
@@ -86,7 +86,7 @@ export function LookScene({ look, compact, hideHeading }: { look: Look; compact?
             <li key={h.id} onMouseEnter={() => setActive(h.id)} onMouseLeave={() => setActive(null)} className={clsx('transition-colors', active === h.id && 'bg-paper-2')}>
               <Link href={`/products/${h.product.slug}`} className="flex items-center gap-4 py-3 pr-2">
                 <span className="grid h-6 w-6 shrink-0 place-items-center rounded-[6px] border border-ink/30 text-[0.7rem] font-semibold">{i + 1}</span>
-                <div className="relative h-14 w-14 shrink-0 overflow-hidden bg-paper-2">
+                <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-paper-2">
                   {h.product.image && <Image src={h.product.image.url} alt="" fill sizes="56px" className="object-cover" />}
                 </div>
                 <div className="min-w-0 flex-1">
@@ -98,7 +98,7 @@ export function LookScene({ look, compact, hideHeading }: { look: Look; compact?
             </li>
           ))}
         </ol>
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-4">
           <div>
             <p className="text-[0.8rem] text-muted">The whole look from</p>
             <p className="text-xl font-medium tabular">{inr(look.totalPrice)}</p>

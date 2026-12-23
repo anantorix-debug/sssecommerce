@@ -75,9 +75,9 @@ export function DealsSection({ data }: { data: { eyebrow?: string; title?: strin
   if (!data.products?.length) return null;
   const best = Math.max(...data.products.map((p) => (p.mrp && p.mrp > p.price ? Math.round(((p.mrp - p.price) / p.mrp) * 100) : 0)));
   return (
-    <section className="py-14 lg:py-20">
+    <section className="py-12 lg:py-20">
       <div className="container-x">
-        <div className="reveal shine-loop flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[linear-gradient(110deg,var(--color-accent-strong),var(--color-accent)_55%,var(--color-clay))] px-6 py-5 text-white lg:px-8">
+        <div className="reveal shine-loop flex flex-wrap items-center justify-between gap-5 rounded-[1.5rem] bg-[linear-gradient(110deg,var(--color-accent-strong),var(--color-accent)_55%,var(--color-clay))] px-6 py-5 text-white lg:px-8">
           <div className="flex items-center gap-4">
             <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white/15">
               <BadgePercent className="h-6 w-6" strokeWidth={1.6} />
@@ -93,25 +93,28 @@ export function DealsSection({ data }: { data: { eyebrow?: string; title?: strin
           </Link>
         </div>
       </div>
-      <ProductRail products={data.products} className="mt-8" />
+      <ProductRail products={data.products} className="mt-6 lg:mt-8" />
     </section>
   );
 }
 
 interface BrandTile { name: string; count: number; image: ImgData | null; href: string }
 
+/** Few brands get wider tiles, so the row always fills. */
+const BRAND_COLS = ['', '!grid-cols-1 [&_.shine-hover]:aspect-[16/9] md:[&_.shine-hover]:aspect-[3/1]', 'md:grid-cols-2', 'md:grid-cols-3', 'md:grid-cols-4'];
+
 export function BrandsSection({ data }: { data: { eyebrow?: string; title?: string; subtitle?: string; brands: BrandTile[] } }) {
   if (!data.brands?.length) return null;
   return (
-    <section className="bg-paper-2 py-16 lg:py-24">
+    <section className="bg-paper-2 py-14 lg:py-24">
       <div className="container-x">
         <SectionHeader eyebrow={data.eyebrow || 'Brands we sell'} title={data.title || 'Shop by brand'} subtitle={data.subtitle} className="reveal" />
-        <div className="mt-10 grid grid-cols-2 gap-4 md:grid-cols-4 lg:gap-6">
+        <div className={`mt-8 grid grid-cols-2 gap-3 sm:gap-4 lg:mt-10 lg:gap-5 ${BRAND_COLS[Math.min(data.brands.length, 4)]}`}>
           {data.brands.map((b, i) => (
             <Link
               key={b.name}
               href={b.href}
-              className="reveal group relative block overflow-hidden rounded-2xl bg-surface"
+              className="reveal group relative block overflow-hidden rounded-[1.25rem] bg-surface"
               style={{ '--reveal-delay': `${i * 80}ms` } as React.CSSProperties}
             >
               <div className="shine-hover relative aspect-[4/3] overflow-hidden">
@@ -138,8 +141,8 @@ export function PromoBanner({ data }: { data: { eyebrow?: string; title: string;
   const Icon = BANNER_ICONS[data.icon ?? 'truck'] ?? Truck;
   return (
     <section className="container-x py-10 lg:py-14">
-      <div className="reveal shine-loop grid rounded-3xl bg-ink text-white lg:grid-cols-12">
-        <div className="relative z-10 grid content-center gap-4 p-8 sm:p-10 lg:col-span-7 lg:p-14">
+      <div className="reveal shine-loop grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-[1.5rem] bg-ink text-white lg:grid-cols-12 lg:rounded-[2rem]">
+        <div className="relative z-10 grid content-center gap-4 p-6 sm:p-10 lg:col-span-7 lg:p-14">
           <span className="flex items-center gap-2 text-[0.78rem] font-semibold uppercase tracking-[0.14em] text-brass-soft">
             <Icon className="h-4 w-4" strokeWidth={1.8} /> {data.eyebrow || 'Offer'}
           </span>
@@ -154,7 +157,7 @@ export function PromoBanner({ data }: { data: { eyebrow?: string; title: string;
             )}
           </div>
         </div>
-        <div className="relative min-h-[220px] lg:col-span-5">
+        <div className="relative min-h-[240px] lg:col-span-5">
           {data.image ? (
             <>
               <Img image={data.image} sizes="(min-width: 1024px) 40vw, 100vw" className="object-cover" />

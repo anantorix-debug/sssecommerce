@@ -12,10 +12,11 @@ import {
   RailSection,
   ReviewsSection,
   RoomsSection,
+  ShowroomSection,
 } from '@/components/home/Sections';
 import { BrandsSection, CategoryTiles, DealsSection, PromoBanner } from '@/components/home/ShopSections';
 import { api } from '@/lib/api';
-import type { Block } from '@/lib/types';
+import type { Block, PublicSettings } from '@/lib/types';
 
 interface Home {
   title: string | null;
@@ -33,7 +34,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function HomePage() {
-  const home = await api<Home>('/store/home', { tags: ['home', 'products'] });
+  const [home, settings] = await Promise.all([api<Home>('/store/home', { tags: ['home', 'products'] }), api<PublicSettings>('/store/settings', { tags: ['settings'] })]);
   return (
     <>
       {home.blocks.map((b) => {
@@ -71,7 +72,12 @@ export default async function HomePage() {
           case 'GUIDES':
             return <GuidesSection key={b.id} data={d} />;
           case 'NEWSLETTER':
-            return <NewsletterSection key={b.id} data={d} />;
+            return (
+              <Fragment key={b.id}>
+                <ShowroomSection store={settings.store} />
+                <NewsletterSection data={d} />
+              </Fragment>
+            );
           default:
             return null;
         }
