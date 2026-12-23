@@ -79,7 +79,7 @@ const tel = (phone: string) => `[${phone}](tel:${phone.replace(/[^\d+]/g, '')})`
 const tamil = (q: string) => /[\u0B80-\u0BFF]/.test(q);
 
 const ABOUT_SHOP = /\b(tell|about|explain|describe|introduc\w*|details?|info\w*|know)\b.*\b(shop|store|company|business|brand|sss?|yourselves|(you|u)r? furnitures?)\b|\bwhat(’|')?s? (is )?sss?\b|\bwho (is|are) sss?\b|^\s*about( us| you)?\s*[?.!]*$|\b(kadai|company|shop)\b.*\b(pathi|patri|sollu\w*)\b|(கடை|நிறுவன)\S*.*(பற்றி|சொல்)/iu;
-const ABOUT_SOFI = /\b(who|what) (are|r) (you|u)\b|\b(your|ur) name\b|\bare (you|u) (a |an )?(real|human|person|robot|bot|ai|machine)\b|\bwho is sofi\b|நீங்கள் யார்|நீ யார்|உங்கள் பெயர்/iu;
+const ABOUT_ME = /\b(who|what) (are|r) (you|u)\b|\b(your|ur) name\b|\bare (you|u) (a |an )?(real|human|person|robot|bot|ai|machine)\b|\bwho is zuzu\b|நீங்கள் யார்|நீ யார்|உங்கள் பெயர்/iu;
 const VISIT = /\b(address|location|located|directions?|showroom|visit|timings?|opening|open|hours|closed?|phone|call|contact|whatsapp|number|talk|speak|email)\b|\bwhere\b.*\b(you|u|shop|store|are)\b|\bkadai enga\w*\b|(முகவரி|எங்கே|எங்க|தொலைபேசி|நேரம்|திறந்)/iu;
 const NOT_VISIT = /\b(order|track\w*|door|deliver\w*|return\w*|refund\w*)\b/i;
 const PAYING = /\b(pay|payments?|upi|cod|cash|emi|instal?lments?|credit card|debit card|net ?banking)\b|(பணம் செலுத்த|கட்டண)/iu;
@@ -91,10 +91,10 @@ export function siteAnswer(question: string, f: SiteFacts): SiteAnswer | null {
   const ta = tamil(q);
   const { store } = f;
 
-  if (ABOUT_SOFI.test(q)) {
+  if (ABOUT_ME.test(q)) {
     return { strong: true, text: ta
-      ? `நான் சோஃபி, ${store.name} கடையின் தானியங்கி உதவியாளர். பொருட்கள், டெலிவரி, வாரண்டி பற்றி கேளுங்கள்.`
-      : `I’m Sofi, the automated assistant at ${store.name}, so not a real person. I can help you find furniture, check delivery to your pincode and explain returns or warranty. What are you looking for?` };
+      ? `நான் ஜூஜூ, ${store.name} கடையின் தானியங்கி உதவியாளர். பொருட்கள், டெலிவரி, வாரண்டி பற்றி கேளுங்கள்.`
+      : `I’m Zuzu, the automated assistant at ${store.name}, so not a real person. I can help you find furniture, check delivery to your pincode and explain returns or warranty. What are you looking for?` };
   }
   const product = PRODUCT.test(q);
   if (/\b(safe|secure|security|trust\w*)\b/i.test(q) && /\b(card|pay\w*|upi|bank|details)\b/i.test(q)) {

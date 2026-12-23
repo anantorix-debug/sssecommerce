@@ -32,7 +32,7 @@ const TOPICS: { match: RegExp; reply: (s: PublicSettings) => string }[] = [
 
 // Everyday chat, answered before anything is looked up.
 const SMALL_TALK: { match: RegExp; reply: string }[] = [
-  { match: /^\s*(hi+|hello|hey|vanakkam|namaste|good (morning|afternoon|evening))\b[\s!.]*(there|sofi|sir|madam|mam)?[\s!.]*$/i, reply: 'Hello! What are you shopping for today? You can also send me your pincode and I’ll check delivery.' },
+  { match: /^\s*(hi+|hello|hey|vanakkam|namaste|good (morning|afternoon|evening))\b[\s!.]*(there|zuzu|sir|madam|mam)?[\s!.]*$/i, reply: 'Hello! What are you shopping for today? You can also send me your pincode and I’ll check delivery.' },
   { match: /^\s*(வணக்கம்|ஹலோ|ஹாய்)[\s!.]*$/, reply: 'வணக்கம்! என்ன ஃபர்னிச்சர் தேடுறீங்க? பின்கோடு அனுப்பினா டெலிவரியும் பார்த்துச் சொல்றேன்.' },
   { match: /^\s*((ok(ay)?|great|super|nice|good)[\s,!.]*)?(thanks?|thank you|thx|tq|nandri|நன்றி)\b.{0,20}$/iu, reply: 'You’re welcome! Anything else I can help you find?' },
   { match: /^\s*நன்றி[\s!.]*$/, reply: 'மகிழ்ச்சி! வேற ஏதாவது வேணுமா?' },

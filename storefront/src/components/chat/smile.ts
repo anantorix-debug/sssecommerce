@@ -18,7 +18,7 @@ export function setSoundOn(on: boolean) {
 }
 
 /**
- * Sofi's smile: a tiny, soft "hee-hee", made in the browser so there is no file to download.
+ * Zuzu's smile: a tiny, soft "hee-hee", made in the browser so there is no file to download.
  * Browsers allow sound only after the visitor has clicked or typed on the page; before that this does nothing.
  */
 export function smileSound(minGapMs = 4000) {

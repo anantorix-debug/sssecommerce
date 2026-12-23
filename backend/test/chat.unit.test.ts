@@ -62,7 +62,7 @@ describe('chat: answers from the website', () => {
     ['tell about your shop', /wooden furniture maker in Salem/],
     ['who is the owner', /Yogeshwaran/],
     ['உங்கள் கடை பற்றி சொல்லுங்கள்', /சேலத்தில்/],
-    ['who are you?', /Sofi.*not a real person/s],
+    ['who are you?', /Zuzu.*not a real person/s],
     ['where are you located', /Saniyasi Gundu/],
     ['what time do you open', /10am to 5pm/],
     ['is cash on delivery available', /don’t take cash on delivery/],

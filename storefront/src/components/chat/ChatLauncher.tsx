@@ -19,14 +19,14 @@ const CLOSE_MS = 280;
 const RESUME_KEY = 'sss-chat-resume';
 
 const HINTS = [
-  { text: 'Hi, I’m Sofi!', lang: 'en' },
+  { text: 'Hi, I’m Zuzu!', lang: 'en' },
   { text: 'Need help choosing?', lang: 'en' },
   { text: 'தமிழில் பேசலாம்!', lang: 'ta' },
   { text: 'Check delivery to your pincode', lang: 'en' },
 ];
 const HINT_KEY = 'sss-chat-hint-closed';
 
-/** Sofi arrives once the page has loaded and settled: her moving artwork should never slow the first view. */
+/** Zuzu arrives once the page has loaded and settled: her moving artwork should never slow the first view. */
 export function ChatLauncher() {
   const [ready, setReady] = useState(false);
   useEffect(() => {
@@ -51,8 +51,8 @@ function Launcher() {
   const open = phase === 'open';
   const [hover, setHover] = useState(false);
   const onCart = pathname === '/cart'; // the words would sit on the checkout button
-  const quiet = onCart || pathname === '/login' || pathname === '/register'; // no floating words beside the button to press
-  const { hint, dismiss } = useHint(phase !== 'closed' || quiet, /^\/(products|account|track)(\/|$)/.test(pathname));
+  const quiet = onCart || pathname === '/login' || pathname === '/register'; // pages with a button to press where she floats
+  const { hint, dismiss } = useHint(phase !== 'closed', /^\/(products|account|track)(\/|$)/.test(pathname));
   const { user } = useSession();
   useEffect(() => {
     if (!user) return;
@@ -100,13 +100,13 @@ function Launcher() {
       }}
       onPointerLeave={() => setHover(false)}
       className={clsx(
-        'pointer-events-none fixed right-4 z-[45] flex items-center gap-2 lg:gap-3 [&>*]:pointer-events-auto',
-        quiet ? 'lg:right-0.5 min-[100rem]:right-6' : 'lg:right-6', // by the buttons to press she stays in the page margin: small until the margin fits her
+        'pointer-events-none fixed right-4 z-[45] flex gap-2 lg:gap-3 [&>*]:pointer-events-auto',
+        quiet ? 'flex-col items-end lg:right-0.5 min-[100rem]:right-6' : 'items-center lg:right-6', // by the buttons to press she stays in the page margin: small until the margin fits her
         raised ? 'bottom-24' : onCart ? 'bottom-24 lg:bottom-6' : 'bottom-[max(1rem,env(safe-area-inset-bottom))] lg:bottom-6',
       )}
     >
       {hint !== null && (
-        <div className="chat-hint flex items-center ios-hint rounded-full py-1 pl-4 pr-1 text-[0.86rem] font-medium">
+        <div className={clsx('chat-hint items-center ios-hint rounded-full py-1 pl-4 pr-1 text-[0.86rem] font-medium', quiet ? 'hidden max-w-[13.5rem] leading-snug min-[118rem]:flex' : 'flex')}> {/* there, above her and only when the margin is wide enough */}
           {/* The round button says the same thing to screen readers and the keyboard. */}
           <button onClick={show} tabIndex={-1} aria-hidden className="min-h-9">
             <span key={hint} lang={HINTS[hint].lang} className="block animate-[fade-in_.4s_ease] motion-reduce:animate-none">{HINTS[hint].text}</span>
@@ -121,7 +121,7 @@ function Launcher() {
         onClick={open ? close : show}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label="Chat with Sofi, our AI shopping assistant"
+        aria-label="Chat with Zuzu, our AI shopping assistant"
         className={clsx('chat-launcher group h-16 w-16 shrink-0 rounded-full', quiet ? 'lg:h-11 lg:w-11 min-[100rem]:h-[5.25rem] min-[100rem]:w-[5.25rem]' : 'lg:h-[5.25rem] lg:w-[5.25rem]', open && 'max-sm:invisible')}
       >
         <span className="jelly block h-full w-full">

@@ -305,7 +305,7 @@ export function ChatPanel({ onClose, closing, raised }: { onClose: () => void; c
     <div
       ref={panel}
       role="dialog"
-      aria-label="Chat with Sofi"
+      aria-label="Chat with Zuzu"
       tabIndex={-1}
       data-closing={closing || undefined}
       onKeyDown={(e) => e.key === 'Escape' && onClose()}
@@ -374,7 +374,7 @@ export function ChatPanel({ onClose, closing, raised }: { onClose: () => void; c
             <div className="grid gap-1.5 text-center">
               <p className="font-[family-name:var(--font-display)] text-[1.65rem] leading-tight">{firstName ? `Hello, ${firstName}!` : 'Hello!'}</p>
               <p className="mx-auto max-w-[19rem] text-[0.93rem] leading-relaxed">
-                {ai ? 'I’m Sofi, your AI sales assistant at SSS Furniture. Ask me in English or தமிழ்.' : 'I’m Sofi from SSS Furniture. Tell me what you’re looking for, or pick a question.'}
+                {ai ? 'I’m Zuzu, your AI sales assistant at SSS Furniture. Ask me in English or தமிழ்.' : 'I’m Zuzu from SSS Furniture. Tell me what you’re looking for, or pick a question.'}
               </p>
             </div>
             {messages.length > 0 && (
