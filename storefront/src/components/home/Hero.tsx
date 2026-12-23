@@ -3,6 +3,7 @@ import { type CSSProperties, Fragment } from 'react';
 import type { Img as ImgData } from '@/lib/types';
 import { ButtonLink } from '../ui/Button';
 import { Img } from '../ui/Img';
+import { ScrollScene } from '../motion/ScrollScene';
 import { HeroVideo } from './HeroVideo';
 
 interface HeroData {
@@ -22,9 +23,9 @@ export function Hero({ data }: { data: HeroData }) {
   // The rest of the hero follows once the last headline word is on its way.
   const after = 250 + words.length * 70 + 150;
   return (
-    <section className="relative isolate flex min-h-[72svh] items-end overflow-hidden bg-ink text-white lg:min-h-[calc(100svh-2.25rem)]" aria-label="Introduction">
+    <ScrollScene pin="top" className="relative isolate flex min-h-[72svh] items-end overflow-hidden bg-ink text-white lg:min-h-[calc(100svh-2.25rem)]" aria-label="Introduction">
       <div className="absolute inset-0 -z-10">
-        <div className="parallax-img absolute inset-0">
+        <div data-parallax="14" className="absolute inset-x-0 -top-[4%] h-[112%]">
           <div className="hero-settle absolute inset-0">
             <Img image={data.image} priority fetchPriority="high" sizes="100vw" quality={85} className="object-cover" />
           </div>
@@ -35,7 +36,7 @@ export function Hero({ data }: { data: HeroData }) {
         <div className="absolute inset-0 hidden bg-[linear-gradient(90deg,rgb(10_9_8/0.5)_0%,rgb(10_9_8/0.28)_38%,rgb(10_9_8/0)_62%)] lg:block" />
       </div>
 
-      <div className="container-x relative grid w-full gap-10 pb-12 pt-24 lg:grid-cols-12 lg:items-end lg:pb-16 lg:pt-44">
+      <div data-fade-out className="container-x relative grid w-full gap-10 pb-12 pt-24 lg:grid-cols-12 lg:items-end lg:pb-16 lg:pt-44">
         <div className="grid max-w-3xl gap-6 lg:col-span-8">
           {data.eyebrow && (
             <p className="hero-rise text-[0.74rem] font-semibold uppercase tracking-[0.2em] text-white/80" style={delay(150)}>
@@ -82,6 +83,6 @@ export function Hero({ data }: { data: HeroData }) {
       <a href="#after-hero" className="absolute bottom-5 left-1/2 hidden -translate-x-1/2 items-center gap-2 text-[0.72rem] uppercase tracking-[0.2em] text-white/70 hover:text-white md:flex" aria-label="Scroll to content">
         <ArrowDown className="h-4 w-4 animate-bounce" strokeWidth={1.5} />
       </a>
-    </section>
+    </ScrollScene>
   );
 }
