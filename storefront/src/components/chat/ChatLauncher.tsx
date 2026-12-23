@@ -5,8 +5,9 @@ import { X } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useSaved } from '../providers';
+import { useSaved, useSession } from '../providers';
 import { Mascot } from './Mascot';
+import { smileSound } from './smile';
 
 // The window's code loads only when someone opens it.
 const loadPanel = () => import('./ChatPanel').then((m) => m.ChatPanel);
@@ -14,7 +15,11 @@ const ChatPanel = dynamic(loadPanel, { ssr: false });
 /** Matches chat-close in globals.css. */
 const CLOSE_MS = 280;
 
+/** Set when a guest leaves the chat to sign in, so it opens again when they are back. */
+const RESUME_KEY = 'sss-chat-resume';
+
 const HINTS = [
+  { text: 'Hi, I’m Sofi!', lang: 'en' },
   { text: 'Need help choosing?', lang: 'en' },
   { text: 'தமிழில் பேசலாம்!', lang: 'ta' },
   { text: 'Check delivery to your pincode', lang: 'en' },
@@ -27,7 +32,18 @@ export function ChatLauncher() {
   const [phase, setPhase] = useState<'closed' | 'open' | 'closing'>('closed');
   const open = phase === 'open';
   const [hover, setHover] = useState(false);
-  const { hint, dismiss } = useHint(phase !== 'closed');
+  const { hint, dismiss } = useHint(phase !== 'closed', pathname.startsWith('/products/'));
+  const { user } = useSession();
+  useEffect(() => {
+    if (!user) return;
+    try {
+      if (!sessionStorage.getItem(RESUME_KEY)) return;
+      sessionStorage.removeItem(RESUME_KEY);
+      setPhase('open');
+    } catch {
+      /* private mode: they can open it themselves */
+    }
+  }, [user]);
   const button = useRef<HTMLButtonElement>(null);
   const show = () => {
     setHover(false);
@@ -58,6 +74,7 @@ export function ChatLauncher() {
     <div
       onPointerEnter={() => {
         setHover(true);
+        if (!open) smileSound(20_000);
         void loadPanel(); // so the first open is instant
       }}
       onPointerLeave={() => setHover(false)}
@@ -82,7 +99,7 @@ export function ChatLauncher() {
         onClick={open ? close : show}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label="Chat with us"
+        aria-label="Chat with Sofi, our AI shopping assistant"
         className={clsx('chat-launcher group h-16 w-16 shrink-0 rounded-full lg:h-[5.25rem] lg:w-[5.25rem]', open && 'max-sm:invisible')}
       >
         <span className="jelly block h-full w-full">
@@ -98,7 +115,7 @@ export function ChatLauncher() {
  * The floating words beside the character: they take turns for as long as the chat is closed, and come back after it.
  * On phones they rest between rounds, so they don't cover the page all the time. The cross hides them for the visit.
  */
-function useHint(chatOpen: boolean) {
+function useHint(chatOpen: boolean, productPage: boolean) {
   const [hint, setHint] = useState<number | null>(null);
   const [closed, setClosed] = useState(false);
 
@@ -110,6 +127,7 @@ function useHint(chatOpen: boolean) {
       /* private mode: show them anyway */
     }
     const phone = window.innerWidth < 640;
+    if (phone && productPage) return; // they would cover the price and the buy buttons
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let timer: ReturnType<typeof setTimeout>;
     const step = (i: number) => {
@@ -130,7 +148,7 @@ function useHint(chatOpen: boolean) {
       clearTimeout(timer);
       setHint(null);
     };
-  }, [chatOpen, closed]);
+  }, [chatOpen, closed, productPage]);
 
   const dismiss = useCallback(() => {
     setClosed(true);

@@ -1,7 +1,8 @@
 'use client';
 
-import { ArrowUp, History, Mic, Package, Phone, RotateCcw, ShieldCheck, Sofa, Square, Truck, UserRound, X } from 'lucide-react';
+import { ArrowUp, History, Mic, Package, Phone, RotateCcw, ShieldCheck, Sofa, Square, Truck, UserRound, X, Volume2, VolumeX } from 'lucide-react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { call } from '@/lib/client';
 import { inr } from '@/lib/format';
@@ -13,6 +14,7 @@ import { askAssistant } from './assistant';
 import { ChatText } from './ChatText';
 import { type GuideReply, guide, reportGuided, STARTERS } from './guide';
 import { Mascot, type Mood } from './Mascot';
+import { smileSound, setSoundOn, soundOn } from './smile';
 import { type PastChat, PastChats } from './PastChats';
 import { useDictation, VOICE_LANGS } from './useDictation';
 
@@ -30,6 +32,10 @@ const STARTER_ICONS = [Sofa, Truck, Package, ShieldCheck, Phone];
 const STORE_KEY = 'sss-chat';
 const ID_KEY = 'sss-chat-id';
 const OWNER_KEY = 'sss-chat-user';
+const DRAFT_KEY = 'sss-chat-draft';
+const RESUME_KEY = 'sss-chat-resume';
+/** Same as chatGuest in the API's rate limits, which does the counting. */
+const GUEST_QUESTIONS = 5;
 const newId = () => Math.random().toString(36).slice(2);
 
 function load(): Message[] {
@@ -65,12 +71,24 @@ export function ChatPanel({ onClose, closing, raised }: { onClose: () => void; c
   const { user, ready } = useSession();
   // The page may have been built before AI was switched on or off, so ask each time the chat opens.
   const [ai, setAi] = useState(settings.chatAi);
+  // Guests get a few AI questions a day, then sign in to go on. The server counts; null means no limit or not known yet.
+  const [left, setLeft] = useState<number | null>(null);
+  const locked = ai && ready && !user && left === 0;
   const [past, setPast] = useState<PastChat[]>([]);
   const [showPast, setShowPast] = useState(false);
   const [pastError, setPastError] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>(load);
   const session = useRef('');
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState(() => {
+    try {
+      const draft = sessionStorage.getItem(DRAFT_KEY) ?? '';
+      sessionStorage.removeItem(DRAFT_KEY);
+      return draft;
+    } catch {
+      return '';
+    }
+  });
+  const pathname = usePathname();
   const [status, setStatus] = useState<string | null>(null);
   const busy = status !== null;
   const empty = messages.length === 0;
@@ -86,6 +104,11 @@ export function ChatPanel({ onClose, closing, raised }: { onClose: () => void; c
     const t = setTimeout(() => setFeeling('idle'), 3500);
     return () => clearTimeout(t);
   }, [feeling, busy]);
+  const smiling = mood === 'happy' && !voice.listening;
+  useEffect(() => {
+    if (smiling && !closing) smileSound();
+  }, [smiling, closing]);
+  const [sound, setSound] = useState(soundOn);
   const panel = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -112,6 +135,10 @@ export function ChatPanel({ onClose, closing, raised }: { onClose: () => void; c
     async (raw: string) => {
       const text = raw.trim();
       if (!text || abort.current) return;
+      const last = messages[messages.length - 1];
+      // Fixed buttons, and a pincode we asked for ourselves, never need AI.
+      const simple = STARTERS.some((s) => s.label === text) || (/^\d{6}$/.test(text) && (!last || last.guided));
+      if (locked && !simple) return; // the sign-in card is showing
       cancelVoice();
       const controller = new AbortController();
       abort.current = controller;
@@ -134,9 +161,6 @@ export function ChatPanel({ onClose, closing, raised }: { onClose: () => void; c
       setInput('');
       setStatus('Thinking');
       try {
-        const last = messages[messages.length - 1];
-        // Fixed buttons, and a pincode we asked for ourselves, never need AI.
-        const simple = STARTERS.some((s) => s.label === text) || (/^\d{6}$/.test(text) && (!last || last.guided));
         if (ai && !simple) {
           const result = await askAssistant(id, history, controller.signal, {
             onText: (t) => {
@@ -144,8 +168,16 @@ export function ChatPanel({ onClose, closing, raised }: { onClose: () => void; c
               show({ text: t });
             },
             onStatus: setStatus,
+            onLeft: setLeft,
           });
           if (controller.signal.aborted) return;
+          if (result === 'sign-in') {
+            // Put the question back so it's ready to send after signing in.
+            setLeft(0);
+            setMessages(messages);
+            setInput(text);
+            return;
+          }
           if (result) {
             setFeeling('happy');
             return show(result);
@@ -163,7 +195,7 @@ export function ChatPanel({ onClose, closing, raised }: { onClose: () => void; c
         setStatus(null);
       }
     },
-    [messages, settings, cancelVoice, ai],
+    [messages, settings, cancelVoice, ai, locked],
   );
 
   const userId = user?.id ?? null;
@@ -188,12 +220,13 @@ export function ChatPanel({ onClose, closing, raised }: { onClose: () => void; c
 
   // Refreshed whenever the welcome screen shows, so a chat just finished is in the list.
   useEffect(() => {
-    if (!ready || !empty) return;
+    if (!ready) return;
     let live = true;
-    call<{ ai: boolean; chats: PastChat[] }>('/store/chat')
+    call<{ ai: boolean; guestLeft: number | null; chats: PastChat[] }>('/store/chat')
       .then((r) => {
         if (!live) return;
         setAi(r.ai);
+        setLeft(r.guestLeft);
         setPast(userId ? r.chats : []);
       })
       .catch(() => undefined);
@@ -248,6 +281,17 @@ export function ChatPanel({ onClose, closing, raised }: { onClose: () => void; c
     if (window.innerWidth < 640) onClose();
   };
 
+  // Once locked, the box stays only to answer something we asked, like a pincode.
+  const showField = !locked || Boolean(messages[messages.length - 1]?.guided);
+  const goSignIn = () => {
+    try {
+      sessionStorage.setItem(RESUME_KEY, '1');
+      sessionStorage.setItem(DRAFT_KEY, input);
+    } catch {
+      /* private mode: they reopen the chat themselves */
+    }
+    onClose(); // it would cover the sign-in form
+  };
   const given = user?.name?.trim().split(/\s+/)[0].slice(0, 20);
   const firstName = given && given[0].toUpperCase() + given.slice(1);
 
@@ -255,7 +299,7 @@ export function ChatPanel({ onClose, closing, raised }: { onClose: () => void; c
     <div
       ref={panel}
       role="dialog"
-      aria-label={`Chat with ${settings.store.name}`}
+      aria-label="Chat with Sofi"
       tabIndex={-1}
       data-closing={closing || undefined}
       onKeyDown={(e) => e.key === 'Escape' && onClose()}
@@ -271,6 +315,21 @@ export function ChatPanel({ onClose, closing, raised }: { onClose: () => void; c
           <span className="jelly h-[3.25rem] w-[3.25rem] shrink-0">
             <Mascot mood={mood} />
           </span>
+        )}
+        {empty && (
+          <button
+            onClick={() => {
+              setSoundOn(!sound);
+              setSound(!sound);
+              if (!sound) smileSound(0);
+            }}
+            aria-pressed={sound}
+            aria-label="Smile sound"
+            title={sound ? 'Turn sound off' : 'Turn sound on'}
+            className="ios-tile grid h-10 w-10 place-items-center rounded-full hover:text-accent"
+          >
+            {sound ? <Volume2 className="h-[18px] w-[18px]" strokeWidth={1.7} /> : <VolumeX className="h-[18px] w-[18px]" strokeWidth={1.7} />}
+          </button>
         )}
         <h2 className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
           <Logo alt={settings.store.name} className={empty ? 'h-[4.4rem] max-w-none' : 'h-[3.6rem] max-w-none max-sm:h-[3rem] max-[359px]:h-9'} />
@@ -297,7 +356,7 @@ export function ChatPanel({ onClose, closing, raised }: { onClose: () => void; c
             <div className="grid gap-1.5 text-center">
               <p className="font-[family-name:var(--font-display)] text-[1.65rem] leading-tight">{firstName ? `Hello, ${firstName}!` : 'Hello!'}</p>
               <p className="mx-auto max-w-[19rem] text-[0.93rem] leading-relaxed">
-                {ai ? `${firstName ? 'Good to see you. ' : ''}I’m the shop’s AI assistant. Ask me in English or தமிழ்.` : firstName ? 'Good to see you. What are you looking for today?' : 'Type what you’re looking for, or pick a question.'}
+                {ai ? 'I’m Sofi, your AI sales assistant at SSS Furniture. Ask me in English or தமிழ்.' : 'I’m Sofi from SSS Furniture. Tell me what you’re looking for, or pick a question.'}
               </p>
             </div>
             <div className="grid w-full grid-cols-2 gap-2.5">
@@ -372,7 +431,28 @@ export function ChatPanel({ onClose, closing, raised }: { onClose: () => void; c
         }}
         className="ios-bar sticky bottom-0 z-10 shrink-0 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
       >
-        {voice.supported && (voice.listening || voice.error || empty) && (
+        {locked && (
+          <div role="status" className="ios-tile grid gap-3 rounded-[1.5rem] p-4 text-center">
+            <div className="grid gap-1">
+              <p className="text-[0.98rem] font-semibold">Sign in to keep chatting</p>
+              <p className="text-[0.86rem] leading-snug">You’ve used your {GUEST_QUESTIONS} free questions for today. Sign in and carry on from here.</p>
+            </div>
+            <div className="flex gap-2">
+              <Link href={`/login?next=${encodeURIComponent(pathname)}`} onClick={goSignIn} className="grid h-11 flex-1 place-items-center rounded-full bg-gradient-to-b from-[#C22A3C] to-accent text-[0.9rem] font-semibold text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.4)]">
+                Sign in
+              </Link>
+              <Link href={`/register?next=${encodeURIComponent(pathname)}`} onClick={goSignIn} className="grid h-11 flex-1 place-items-center rounded-full bg-white/70 text-[0.9rem] font-medium hover:bg-white">
+                Create account
+              </Link>
+            </div>
+          </div>
+        )}
+        {ai && !user && left !== null && left > 0 && left <= 2 && !empty && (
+          <p role="status" className="mb-2 px-1 text-center text-[0.8rem]">
+            {left === 1 ? '1 free question left today' : `${left} free questions left today`}
+          </p>
+        )}
+        {showField && voice.supported && (voice.listening || voice.error || empty) && (
           <div className="mb-2.5 flex min-h-9 items-center justify-between gap-3 px-1">
             <p role="status" className="text-[0.84rem]">
               {voice.error ?? (!voice.listening ? 'Voice typing' : voice.lang === 'ta-IN' ? 'கேட்கிறேன்… பேசுங்கள்' : 'Listening… speak now')}
@@ -393,7 +473,7 @@ export function ChatPanel({ onClose, closing, raised }: { onClose: () => void; c
             </div>
           </div>
         )}
-        <div className="flex items-end gap-1.5 ios-field rounded-[1.75rem] p-1.5 pl-4">
+        {showField && <div className={`flex items-end gap-1.5 ios-field rounded-[1.75rem] p-1.5 pl-4 ${locked ? 'mt-2.5' : ''}`}>
           <textarea
             ref={field}
             value={input}
@@ -437,7 +517,7 @@ export function ChatPanel({ onClose, closing, raised }: { onClose: () => void; c
           >
             <ArrowUp className="h-5 w-5" strokeWidth={2} />
           </button>
-        </div>
+        </div>}
         <p className="mt-2 px-2 text-center text-[0.72rem] leading-snug">
           {ai && 'AI can make mistakes, so check key details. '}
           Chats are saved for up to 90 days{user ? ' in your account and' : ''} to improve our help. Don’t share card, OTP or password details. <Link href="/policies/privacy" onClick={onNavigate} className="underline underline-offset-2">Privacy</Link>

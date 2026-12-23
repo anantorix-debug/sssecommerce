@@ -1,13 +1,22 @@
+import { randomUUID } from 'node:crypto';
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Req, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
 import { z } from 'zod';
 import { CustomerGuard } from '../auth/guards';
 import { AppError } from '../common/errors';
-import { RateLimit, RateLimitGuard, RateLimitService } from '../common/rate-limit';
+import { config } from '../config';
+import { RATE_LIMITS, RateLimit, RateLimitGuard, RateLimitService } from '../common/rate-limit';
 import { AppRequest } from '../common/request';
 import { zv } from '../common/zod';
 import { ChatLogService } from './chat-log.service';
 import { ChatEvent, ChatService, ChatTurn } from './chat.service';
+
+/** A random number for this browser, only to count a guest's free questions. */
+const GUEST_COOKIE = 'chatg';
+const guestId = (req: AppRequest) => {
+  const v: unknown = req.cookies?.[GUEST_COOKIE];
+  return typeof v === 'string' && /^[0-9a-f-]{36}$/.test(v) ? v : null;
+};
 
 const chatBody = z.object({
   chatId: z.uuid(),
@@ -42,7 +51,9 @@ export class ChatController {
   @RateLimit('chatGuided')
   async status(@Req() req: AppRequest, @Res({ passthrough: true }) res: Response) {
     res.setHeader('Cache-Control', 'private, no-store');
-    return { ai: this.chat.enabled, chats: req.user ? await this.log.mine(req.user.id) : [] };
+    const guest = guestId(req);
+    const guestLeft = req.user ? null : guest ? await this.limits.remaining('chatGuest', guest) : RATE_LIMITS.chatGuest.limit;
+    return { ai: this.chat.enabled, guestLeft, chats: req.user ? await this.log.mine(req.user.id) : [] };
   }
 
   @Get(':id')
@@ -84,6 +95,13 @@ export class ChatController {
   @RateLimit('chat')
   async send(@Body(zv(chatBody)) body: { chatId: string; messages: ChatTurn[] }, @Req() req: AppRequest, @Res() res: Response) {
     if (!this.chat.enabled) throw new AppError(503, 'CHAT_UNAVAILABLE', 'The assistant is not available right now.');
+    if (!req.user) {
+      const guest = guestId(req) ?? randomUUID();
+      const left = await this.limits.hit('chatGuest', guest).then((r) => r.remaining, () => null);
+      if (left === null) throw new AppError(401, 'SIGN_IN_REQUIRED', 'Please sign in to keep chatting.');
+      res.cookie(GUEST_COOKIE, guest, { httpOnly: true, secure: config.isProd, sameSite: 'lax', path: '/', maxAge: 30 * 86_400_000 });
+      res.setHeader('X-Chat-Left', String(left));
+    }
     // A ceiling for the whole shop, so a burst of traffic can't run up the AI bill.
     await this.limits.hit('chatDaily', 'all');
 

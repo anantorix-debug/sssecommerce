@@ -35,6 +35,7 @@ export const RATE_LIMITS = {
   newsletter: { limit: 5, window: 3600 },
   chat: { limit: 20, window: 600 },
   chatGuided: { limit: 60, window: 600 },
+  chatGuest: { limit: 5, window: 86400 }, // AI questions a day before a guest is asked to sign in
   chatDaily: { limit: 200, window: 86400 }, // questions a day for the whole shop: the cap on AI spending
   reviewSubmit: { limit: 5, window: 86400 },
   returnRequest: { limit: 5, window: 86400 },
@@ -80,6 +81,13 @@ export class RateLimitService {
     if (row && row.expiresAt > new Date() && row.hits >= limit) {
       throw tooManyRequests(Math.max(1, Math.ceil((row.expiresAt.getTime() - Date.now()) / 1000)));
     }
+  }
+
+  /** How many hits are left, without counting one. */
+  async remaining(name: RateLimitName, subject: string) {
+    const { limit } = RATE_LIMITS[name];
+    const row = await this.prisma.rateLimit.findUnique({ where: { key: `${name}:${subject}` } });
+    return row && row.expiresAt > new Date() ? Math.max(0, limit - row.hits) : limit;
   }
 
   async reset(name: RateLimitName, subject: string) {

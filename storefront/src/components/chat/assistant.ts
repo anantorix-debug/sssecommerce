@@ -13,8 +13,8 @@ export async function askAssistant(
   chatId: string,
   history: Turn[],
   signal: AbortSignal,
-  on: { onText: (full: string) => void; onStatus: (s: string) => void },
-): Promise<{ text: string; products?: ProductCard[] } | null> {
+  on: { onText: (full: string) => void; onStatus: (s: string) => void; /** Free questions a guest has left today. */ onLeft: (n: number) => void },
+): Promise<{ text: string; products?: ProductCard[] } | 'sign-in' | null> {
   // Only recent turns are sent, starting from something the shopper said.
   let turns = history.filter((m) => m.text.trim()).slice(-MAX_TURNS);
   turns = turns.slice(turns.findIndex((m) => m.role === 'user'));
@@ -26,7 +26,10 @@ export async function askAssistant(
       body: JSON.stringify({ chatId, messages: turns.map(({ role, text }) => ({ role, text: text.slice(0, 6000) })) }),
       signal,
     });
+    if (res.status === 401) return 'sign-in';
     if (!res.ok || !res.body) return null;
+    const left = res.headers.get('X-Chat-Left');
+    if (left !== null) on.onLeft(Number(left));
 
     const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
     let buffer = '';
