@@ -2,7 +2,6 @@
 
 import clsx from 'clsx';
 import { ChevronDown, ChevronLeft, ChevronRight, Hammer, Heart, LayoutGrid, MapPin, Menu, Phone, Search, ShoppingBag, Sparkles, Store, User } from 'lucide-react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -21,7 +20,7 @@ import { SearchOverlay } from './SearchOverlay';
  *  1. Brand strip: live "showroom open now" status, rotating announcements, help and phone (scrolls away).
  *  2. Main bar: logo, a wide search whose placeholder types real searches, deliver-to pincode, account, wishlist, cart.
  *  3. Category row with a sliding maroon indicator and rich mega menus (promo cards priced live from the catalogue).
- * Phones get a full-width search bar and, on the home page, round category pictures.
+ * Phones get a full-width search bar on every page but the home page, where the hero comes first.
  */
 export function Header({ nav }: { nav: Navigation }) {
   const pathname = usePathname();
@@ -45,9 +44,8 @@ export function Header({ nav }: { nav: Navigation }) {
     const onScroll = () => {
       const y = window.scrollY;
       setScrolled(y > 8);
-      // On small screens the header steps aside while scrolling down and returns on scroll up.
-      if (window.innerWidth < 1024) setHidden((h) => (y > 240 && y > lastY.current + 4 ? true : y < lastY.current - 4 ? false : h));
-      else setHidden(false);
+      // Scrolling down, phones hide the whole header and desktops tuck away the category row; scrolling up brings it back.
+      setHidden((h) => (y > 240 && y > lastY.current + 4 ? true : y < lastY.current - 4 ? false : h));
       lastY.current = y;
     };
     onScroll();
@@ -122,11 +120,14 @@ export function Header({ nav }: { nav: Navigation }) {
       <header
         data-home={home || undefined}
         data-over={over || undefined}
+        data-menu={menu !== null || undefined}
+        data-tucked={(hidden && !menu) || undefined}
         className={clsx(
           'site-header sticky top-0 z-[60] border-b border-white/60 bg-surface/80 backdrop-blur-2xl backdrop-saturate-150',
           scrolled ? 'shadow-[0_10px_30px_-18px_rgb(20_10_8/0.35)]' : '',
           hidden && !menu && 'max-lg:-translate-y-full',
         )}
+        onFocusCapture={() => setHidden(false)}
         onMouseEnter={() => setHovering(true)}
         onMouseLeave={() => {
           setHovering(false);
@@ -186,8 +187,8 @@ export function Header({ nav }: { nav: Navigation }) {
           </div>
         </div>
 
-        {/* Phone: full-width search */}
-        <div className="container-x pb-3 lg:hidden">
+        {/* Phone: full-width search. Not on the home page, where the hero needs the room (the search icon is above). */}
+        <div className={clsx('container-x pb-3 lg:hidden', home && 'max-lg:hidden')}>
           <button onClick={() => setSearchOpen(true)} className="flex h-11 w-full items-center gap-3 rounded-full border border-line-strong bg-paper px-4 text-left text-[0.9rem]" aria-label="Search the store">
             <Search className="h-[18px] w-[18px] shrink-0 text-accent" strokeWidth={1.8} />
             <TypingPlaceholder className="min-w-0 flex-1 truncate text-muted" />
@@ -195,13 +196,10 @@ export function Header({ nav }: { nav: Navigation }) {
         </div>
 
         {/* 3. Category row (desktop) */}
-        <CategoryRow nav={nav} pathname={pathname} menu={menu} onHover={openMenu} onLeaveItem={keepMenu} />
+        <CategoryRow nav={nav} pathname={pathname} menu={menu} onHover={openMenu} onLeaveItem={keepMenu} tucked={hidden && !menu} />
 
         <MegaMenu open={menu} nav={nav} onClose={() => setMenu(null)} onEnter={keepMenu} />
       </header>
-
-      {/* Phone, home page: round category pictures */}
-      {pathname === '/' && <CategoryCircles nav={nav} />}
 
       <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} nav={nav} />
       <MiniCart />
@@ -242,7 +240,7 @@ type RowItem = { key: MenuKey | null; id: string; label: string; href: string; i
  * Category row: a dark "Shop all" pill, then each parent category as a pill with its mega menu.
  * A soft highlight pill glides to whichever item is hovered (or the current section).
  */
-function CategoryRow({ nav, pathname, menu, onHover, onLeaveItem }: { nav: Navigation; pathname: string; menu: MenuKey | null; onHover: (k: MenuKey | null) => void; onLeaveItem: () => void }) {
+function CategoryRow({ nav, pathname, menu, onHover, onLeaveItem, tucked }: { nav: Navigation; pathname: string; menu: MenuKey | null; onHover: (k: MenuKey | null) => void; onLeaveItem: () => void; /** Scrolled down: slides up under the main bar (the header clips it). */ tucked: boolean }) {
   const items: RowItem[] = [
     { key: null, id: 'new', label: 'New arrivals', href: '/shop?sort=new', isNew: true },
     // Parent categories only; their sub-categories live in each one's mega menu.
@@ -305,7 +303,7 @@ function CategoryRow({ nav, pathname, menu, onHover, onLeaveItem }: { nav: Navig
   const arrow = 'absolute top-1/2 z-10 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full border border-line bg-surface text-ink-soft shadow-sm transition-colors hover:text-ink';
 
   return (
-    <div className="hdr-cats hidden border-t border-line/70 lg:block" onMouseLeave={() => setHover(null)}>
+    <div className={clsx('hdr-cats hidden border-t border-line/70 transition-[translate,opacity] duration-500 ease-[var(--ease-out-soft)] lg:block', tucked && '-translate-y-6 opacity-0')} onMouseLeave={() => setHover(null)}>
       <div className="container-x flex h-14 items-center gap-3">
         <Link
           href="/shop"
@@ -394,35 +392,5 @@ function CategoryRow({ nav, pathname, menu, onHover, onLeaveItem }: { nav: Navig
         </Link>
       </div>
     </div>
-  );
-}
-
-/** Phones, home page: round category pictures that scroll sideways (like stories). */
-function CategoryCircles({ nav }: { nav: Navigation }) {
-  return (
-    <nav aria-label="Categories" className="border-b border-line bg-surface lg:hidden">
-      <ul className="no-scrollbar flex gap-4 overflow-x-auto px-4 py-3">
-        <li className="shrink-0 animate-[row-in_.45s_var(--ease-out-soft)_both]">
-          <Link href="/shop?sort=new" className="grid w-16 justify-items-center gap-1.5 text-center">
-            <span className="grid h-16 w-16 place-items-center rounded-full bg-[conic-gradient(from_200deg,var(--color-accent),var(--color-brass-soft),var(--color-accent))] p-[2.5px]">
-              <span className="grid h-full w-full place-items-center rounded-full bg-accent text-[0.72rem] font-bold uppercase tracking-[0.06em] text-white ring-2 ring-surface">New</span>
-            </span>
-            <span className="text-[0.72rem] font-medium leading-tight">New in</span>
-          </Link>
-        </li>
-        {nav.categories.map((c, i) => (
-          <li key={c.slug} className="shrink-0 animate-[row-in_.45s_var(--ease-out-soft)_both]" style={{ animationDelay: `${(i + 1) * 45}ms` }}>
-            <Link href={`/shop/${c.slug}`} className="grid w-16 justify-items-center gap-1.5 text-center">
-              <span className="rounded-full bg-[conic-gradient(from_200deg,var(--color-accent),var(--color-brass-soft),var(--color-accent))] p-[2.5px]">
-                <span className="relative block h-[3.6rem] w-[3.6rem] overflow-hidden rounded-full bg-paper-2 ring-2 ring-surface">
-                  {c.image && <Image src={c.image} alt="" fill sizes="64px" className="object-cover" />}
-                </span>
-              </span>
-              <span className="line-clamp-2 text-[0.72rem] font-medium leading-tight">{c.name}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </nav>
   );
 }

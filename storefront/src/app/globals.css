@@ -350,12 +350,16 @@
   [data-home] keeps the hero tucked under the header at all times, so nothing jumps when the glass turns solid.
 */
 .site-header {
-  transition: background-color 0.45s var(--ease-out-soft), border-color 0.45s var(--ease-out-soft), box-shadow 0.45s var(--ease-out-soft), transform 0.5s var(--ease-out-soft);
+  transition: background-color 0.45s var(--ease-out-soft), border-color 0.45s var(--ease-out-soft), box-shadow 0.45s var(--ease-out-soft), translate 0.5s var(--ease-out-soft), clip-path 0.5s var(--ease-out-soft);
 }
 .site-header .hdr-logo-colour,
 .site-header .hdr-logo-white { transition: opacity 0.45s var(--ease-out-soft), transform 0.5s var(--ease-out-soft); }
 @media (min-width: 64rem) {
   .site-header[data-home] { margin-bottom: calc(-8.25rem - 2px); }
+  /* Scrolling down clips off the category row (3.5rem + borders). Clipping keeps the header's layout height, so the page never jumps.
+     No clip at all while a mega menu is open, because the menu hangs below the header. */
+  .site-header:not([data-menu]) { clip-path: inset(0 -60px -60px -60px); }
+  .site-header[data-tucked] { clip-path: inset(0 -60px calc(3.5rem + 2px) -60px); }
   .site-header[data-over] {
     background: linear-gradient(180deg, rgb(18 12 9 / 0.42) 0%, rgb(18 12 9 / 0.16) 100%);
     -webkit-backdrop-filter: blur(18px) saturate(1.5);
