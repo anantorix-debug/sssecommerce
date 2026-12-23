@@ -419,3 +419,43 @@
   .text-shine { animation: none !important; background: none; -webkit-text-fill-color: currentColor; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
+
+/* Chat mascot (components/chat/Mascot.tsx). Moves only for people who haven't asked for less motion. */
+.mascot { display: block; width: 100%; height: 100%; }
+.mascot :is(.mascot-body, .mascot-head, .mascot-eyes, .mascot-look, .mascot-bow, .mascot-talk, .mascot-dot) { transform-box: fill-box; transform-origin: center; }
+.mascot .mascot-head { transform-origin: 50% 90%; }
+.mascot .mascot-talk { transform-origin: 50% 0; }
+.mascot[data-mood="thinking"] .mascot-look { transform: translate(1px, -1.4px); }
+/* The chat window's backdrop: warm paper with two soft cherry glows. */
+.chat-surface {
+  background:
+    radial-gradient(70% 38% at 88% 12%, rgb(232 110 128 / 0.26), transparent 70%),
+    radial-gradient(75% 42% at 4% 82%, rgb(205 167 108 / 0.26), transparent 70%),
+    #FBF4F1;
+}
+/* The see-through bubble around it: a soft cherry shadow and a slow wobble. */
+.jelly { border-radius: 50%; box-shadow: 0 14px 24px -14px rgb(160 25 45 / 0.5); }
+@media (prefers-reduced-motion: no-preference) {
+  .chat-hint { animation: chat-hint-in 0.5s var(--ease-out-soft) both, chat-hint-float 3.6s ease-in-out 0.5s infinite; }
+  .jelly { animation: jelly-wobble 4.2s ease-in-out infinite; }
+  .group:hover > .jelly, .group:focus-visible > .jelly { animation: jelly-squish 0.8s ease-out; }
+  .mascot-body { animation: mascot-breathe 3.6s ease-in-out infinite; }
+  .mascot-eyes { animation: mascot-blink 4.6s linear infinite; }
+  .mascot-bow { animation: mascot-tilt 3.6s ease-in-out infinite; }
+  .mascot[data-mood="idle"] .mascot-look { animation: mascot-glance 9s ease-in-out infinite; }
+  .mascot[data-mood="happy"] .mascot-head { animation: mascot-nod 0.9s ease-in-out infinite; }
+  .mascot[data-mood="thinking"] .mascot-head { animation: mascot-tilt 2.4s ease-in-out infinite; }
+  .mascot[data-mood="talking"] .mascot-talk { animation: mascot-talk 0.32s ease-in-out infinite alternate; }
+  .mascot-dot { animation: mascot-dot 1.1s ease-in-out infinite; }
+}
+@keyframes mascot-breathe { 50% { transform: translateY(1.2px); } }
+@keyframes mascot-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.08); } }
+@keyframes mascot-glance { 0%, 38%, 62%, 100% { transform: none; } 42%, 50% { transform: translateX(-1.4px); } 53%, 58% { transform: translateX(1.4px); } }
+@keyframes mascot-nod { 50% { transform: translateY(-2px) rotate(3deg); } }
+@keyframes mascot-tilt { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes mascot-talk { from { transform: scaleY(0.3); } to { transform: scaleY(1); } }
+@keyframes mascot-dot { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+@keyframes chat-hint-in { from { opacity: 0; transform: translateX(14px) scale(0.92); } }
+@keyframes chat-hint-float { 50% { transform: translateY(-5px); } }
+@keyframes jelly-wobble { 0%, 100% { transform: scale(1, 1); } 30% { transform: scale(1.035, 0.965) translateY(1px); } 65% { transform: scale(0.97, 1.03) translateY(-1px); } }
+@keyframes jelly-squish { 0% { transform: scale(1); } 20% { transform: scale(1.16, 0.86); } 42% { transform: scale(0.9, 1.12); } 62% { transform: scale(1.07, 0.95); } 82% { transform: scale(0.98, 1.02); } 100% { transform: scale(1); } }

@@ -185,6 +185,8 @@ export class ContentService {
       deliveryCities: served.map((s) => s.city).sort((a, b) => Number(store.address.includes(b)) - Number(store.address.includes(a))),
       deliversAllIndia: delivery.allIndia,
       googleClientId: config.googleEnabled ? config.GOOGLE_CLIENT_ID : null,
+      /** The AI assistant is on; otherwise the chat window offers guided help only. */
+      chatAi: config.chatEnabled,
       footer: await this.footer(),
     };
   }

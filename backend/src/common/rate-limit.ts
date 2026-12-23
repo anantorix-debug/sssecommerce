@@ -33,6 +33,8 @@ export const RATE_LIMITS = {
   track: { limit: 10, window: 600 },
   contact: { limit: 5, window: 3600 },
   newsletter: { limit: 5, window: 3600 },
+  chat: { limit: 20, window: 600 },
+  chatDaily: { limit: 500, window: 86400 }, // questions a day for the whole shop: the cap on AI spending
   reviewSubmit: { limit: 5, window: 86400 },
   returnRequest: { limit: 5, window: 86400 },
   slotBooking: { limit: 10, window: 3600 },

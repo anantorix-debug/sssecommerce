@@ -39,6 +39,9 @@ const schema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().default(''),
   // Where Google sends the shopper back; defaults to the storefront's /api proxy so cookies stay first-party.
   GOOGLE_REDIRECT_URI: z.string().default(''),
+  // Shop assistant (Claude). Without a key the storefront shows the guided chat only.
+  ANTHROPIC_API_KEY: z.string().default(''),
+  CHAT_MODEL: z.string().default('claude-opus-5-6'),
   REVALIDATE_URL: z.string().default(''),
   INTERNAL_SECRET: z.string().min(16, 'INTERNAL_SECRET must be at least 16 characters.'),
   STAFF_2FA_REQUIRED: bool(true),
@@ -100,6 +103,7 @@ export const config = {
   googleEnabled: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
   googleRedirectUri: env.GOOGLE_REDIRECT_URI || `${env.STOREFRONT_URL}/api/store/auth/google/callback`,
   mailEnabled: Boolean(env.SMTP_HOST),
+  chatEnabled: Boolean(env.ANTHROPIC_API_KEY),
   mediaImportAllowedHosts: env.MEDIA_IMPORT_ALLOWED_HOSTS.split(',').map((h) => h.trim().toLowerCase()).filter(Boolean),
   mediaImportAllowPrivate: env.MEDIA_IMPORT_ALLOW_PRIVATE && env.NODE_ENV !== 'production',
 };

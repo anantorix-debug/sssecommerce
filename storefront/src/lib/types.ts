@@ -150,6 +150,7 @@ export interface PublicSettings {
   /** Every valid Indian pincode is served (listed pincodes only override terms or block). */
   deliversAllIndia: boolean;
   googleClientId: string | null;
+  chatAi: boolean;
   footer: { title: string; links: { label: string; href: string }[] }[];
 }
 

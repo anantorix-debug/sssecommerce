@@ -16,6 +16,8 @@ import { CartService } from './cart/cart.service';
 import { PricingService } from './cart/pricing.service';
 import { CatalogService } from './catalog/catalog.service';
 import { StoreCatalogController } from './catalog/store-catalog.controller';
+import { ChatController } from './chat/chat.controller';
+import { ChatService } from './chat/chat.service';
 import { CheckoutController } from './checkout/checkout.controller';
 import { CheckoutService } from './checkout/checkout.service';
 import { AuditService } from './common/audit.service';
@@ -80,6 +82,7 @@ export const SERVICES = [
   RevalidateService,
   JobsService,
   MediaImportsService,
+  ChatService,
 ];
 
 @Module({
@@ -88,6 +91,7 @@ export const SERVICES = [
     HealthController,
     StoreCatalogController,
     StoreContentController,
+    ChatController,
     CustomerAuthController,
     AccountController,
     CartController,

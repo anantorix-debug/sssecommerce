@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Fraunces, Inter } from 'next/font/google';
+import { ChatLauncher } from '@/components/chat/ChatLauncher';
 import { Footer } from '@/components/layout/Footer';
 import { Header } from '@/components/layout/Header';
 import { RevealObserver } from '@/components/motion';
@@ -70,6 +71,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <main id="main">{children}</main>
           <Footer settings={settings} />
           <CompareBar />
+          <ChatLauncher />
           <RevealObserver />
         </Providers>
         <JsonLd data={orgLd} />
