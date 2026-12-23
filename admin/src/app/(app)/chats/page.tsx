@@ -9,11 +9,14 @@ import { api, dateTime, message, useApi } from '@/lib/api';
 interface Summary { chats: number; questions: number; toAnswer: number; answers: number; retentionDays: number }
 interface Exchange { id: string; sessionId: string; question: string; answer: string; source: 'AI' | 'GUIDED' | 'TAUGHT'; unanswered: boolean; reviewedAt: string | null; taughtAnswerId: string | null; createdAt: string }
 interface Paged<T> { total: number; pageCount: number; items: T[] }
-interface ChatRow { id: string; lastAt: string; questions: number; lastQuestion: string; toAnswer: number }
+interface ChatRow { id: string; customer: string | null; lastAt: string; questions: number; lastQuestion: string; toAnswer: number }
 /** Chat text as shoppers read it: no ** marks, and links by their words. */
 const plain = (t: string) => t.replace(/\*\*(.+?)\*\*/g, '$1').replace(/\[([^\]]+)\]\((?:\/|https?:)[^)]*\)/g, '$1');
 
-interface Chat { id: string; createdAt: string; exchanges: Exchange[] }
+/** The customer's name when they were signed in and have one. */
+const who = (c: { customer: string | null }) => c.customer ?? 'Guest';
+
+interface Chat { id: string; customer: string | null; createdAt: string; exchanges: Exchange[] }
 interface Answer { id: string; question: string; phrases: string[]; answer: string; active: boolean; updatedByEmail: string; updatedAt: string; _count: { exchanges: number } }
 /** What the teaching form starts with: a new answer, one written for a shopper's question, or an existing one. */
 interface Draft { id?: string; exchangeId?: string; question: string; phrases: string[]; answer: string; active: boolean; asked?: string; replied?: string }
@@ -54,7 +57,7 @@ export default function ChatsPage() {
     <>
       <PageHeader
         title="Shop chat"
-        description={`What shoppers ask the chatbot. Phone numbers, emails and card numbers are hidden, and chats are deleted after ${s?.retentionDays ?? 90} days.`}
+        description={`What shoppers ask the chatbot. Signed-in customers show by name. Phone numbers, emails and card numbers are hidden, and chats are deleted after ${s?.retentionDays ?? 90} days.`}
         actions={<Button variant="primary" onClick={() => setDraft(blank)}><Plus className="h-4 w-4" /> Teach an answer</Button>}
       />
       <ErrorBox message={summary.error} />
@@ -80,7 +83,7 @@ export default function ChatsPage() {
 function ToAnswer({ onTeach, onOpen, onChanged }: { onTeach: (e: Exchange) => void; onOpen: (id: string) => void; onChanged: () => void }) {
   const toast = useToast();
   const [page, setPage] = useState(1);
-  const { data, error, reload } = useApi<Paged<Exchange>>(`/chats/to-answer?page=${page}`);
+  const { data, error, reload } = useApi<Paged<Exchange & { customer: string | null }>>(`/chats/to-answer?page=${page}`);
   useLive(reload);
   if (error) return <ErrorBox message={error} />;
   if (!data) return <Loading />;
@@ -93,7 +96,7 @@ function ToAnswer({ onTeach, onOpen, onChanged }: { onTeach: (e: Exchange) => vo
             <div className="grid min-w-0 gap-1">
               <p className="break-words text-[0.95rem] font-semibold">{e.question}</p>
               <p className="line-clamp-2 text-[0.82rem] text-muted">Chat replied: {plain(e.answer)}</p>
-              <p className="text-[0.74rem] text-muted">{dateTime(e.createdAt)}</p>
+              <p className="text-[0.74rem] text-muted">{who(e)} · {dateTime(e.createdAt)}</p>
             </div>
             <div className="flex flex-wrap items-start gap-2">
               <Button size="sm" variant="primary" onClick={() => onTeach(e)}><GraduationCap className="h-4 w-4" /> Teach answer</Button>
@@ -134,7 +137,7 @@ function Chats({ onOpen }: { onOpen: (id: string) => void }) {
     <Card padded={false}>
       <div className="relative border-b border-line p-3">
         <Search className="absolute left-6 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search questions and answers" aria-label="Search chats" className="[&_input]:pl-9" />
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search names, questions and answers" aria-label="Search chats" className="[&_input]:pl-9" />
       </div>
       <ErrorBox message={error} />
       {!data ? (
@@ -145,6 +148,7 @@ function Chats({ onOpen }: { onOpen: (id: string) => void }) {
             rows={data.items}
             onRowClick={(r) => onOpen(r.id)}
             columns={[
+              { key: 'c', label: 'Customer', render: (r) => <span className={clsx('whitespace-nowrap', r.customer ? 'font-medium' : 'text-muted')}>{who(r)}</span> },
               { key: 'q', label: 'Last question', className: 'max-w-md', render: (r) => <button onClick={() => onOpen(r.id)} className="line-clamp-2 text-left font-medium hover:text-accent">{r.lastQuestion}</button> },
               { key: 'n', label: 'Questions', render: (r) => <span className="tabular">{r.questions}</span> },
               { key: 's', label: '', render: (r) => (r.toAnswer > 0 ? <Badge tone="warning">{r.toAnswer} to answer</Badge> : null) },
@@ -168,7 +172,7 @@ function ChatModal({ id, onClose, onTeach, onChanged }: { id: string | null; onC
     <Modal
       open={Boolean(id)}
       onClose={onClose}
-      title={chat ? `Chat from ${dateTime(chat.createdAt)}` : 'Chat'}
+      title={chat ? `${who(chat)} · ${dateTime(chat.createdAt)}` : 'Chat'}
       wide
       footer={
         <Button

@@ -1098,7 +1098,7 @@ enum ChatSource {
 /// One visitor conversation. Holds no name, email or IP address.
 model ChatSession {
   id        String         @id @default(uuid())
-  // Set for signed-in customers, so they can reopen their own chats. Never shown to staff.
+  // Set for signed-in customers, so they can reopen their own chats. Staff see only their name.
   userId    String?
   user      User?          @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime       @default(now())

@@ -11,6 +11,9 @@ const CACHE_TTL = 60_000;
 /** Taught answers sent to the AI with every question, so this caps their share of the cost. */
 const PROMPT_ANSWERS = 150;
 
+/** What staff see of the customer: a name, never an email, phone or account id. Null means a guest, or no name on the account. */
+const customerName = (user: { name: string | null } | null) => user?.name?.trim() || null;
+
 export interface AnswerInput {
   question: string;
   phrases: string[];
@@ -104,7 +107,12 @@ export class ChatLogService {
 
   async sessions(q: string | undefined, page: number, pageSize: number) {
     const where: Prisma.ChatSessionWhereInput = q
-      ? { exchanges: { some: { OR: [{ question: { contains: q, mode: 'insensitive' } }, { answer: { contains: q, mode: 'insensitive' } }] } } }
+      ? {
+          OR: [
+            { exchanges: { some: { OR: [{ question: { contains: q, mode: 'insensitive' } }, { answer: { contains: q, mode: 'insensitive' } }] } } },
+            { user: { name: { contains: q, mode: 'insensitive' } } },
+          ],
+        }
       : {};
     const [total, rows] = await Promise.all([
       this.prisma.chatSession.count({ where }),
@@ -114,6 +122,7 @@ export class ChatLogService {
         skip: (page - 1) * pageSize,
         take: pageSize,
         include: {
+          user: { select: { name: true } },
           _count: { select: { exchanges: true } },
           exchanges: { orderBy: { createdAt: 'desc' }, take: 1, select: { question: true, source: true } },
         },
@@ -128,14 +137,15 @@ export class ChatLogService {
     return {
       total,
       pageCount: Math.max(1, Math.ceil(total / pageSize)),
-      items: rows.map((r) => ({ id: r.id, createdAt: r.createdAt, lastAt: r.lastAt, questions: r._count.exchanges, lastQuestion: r.exchanges[0]?.question ?? '', toAnswer: openBy.get(r.id) ?? 0 })),
+      items: rows.map((r) => ({ id: r.id, customer: customerName(r.user), createdAt: r.createdAt, lastAt: r.lastAt, questions: r._count.exchanges, lastQuestion: r.exchanges[0]?.question ?? '', toAnswer: openBy.get(r.id) ?? 0 })),
     };
   }
 
   async session(id: string) {
-    const row = await this.prisma.chatSession.findUnique({ where: { id }, select: { id: true, createdAt: true, exchanges: { orderBy: { createdAt: 'asc' } } } });
+    const row = await this.prisma.chatSession.findUnique({ where: { id }, select: { id: true, createdAt: true, user: { select: { name: true } }, exchanges: { orderBy: { createdAt: 'asc' } } } });
     if (!row) throw notFound('Chat');
-    return row;
+    const { user, ...chat } = row;
+    return { ...chat, customer: customerName(user) };
   }
 
   async deleteSession(id: string) {
@@ -146,9 +156,9 @@ export class ChatLogService {
     const where = { unanswered: true, reviewedAt: null };
     const [total, items] = await Promise.all([
       this.prisma.chatExchange.count({ where }),
-      this.prisma.chatExchange.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize }),
+      this.prisma.chatExchange.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize, include: { session: { select: { user: { select: { name: true } } } } } }),
     ]);
-    return { total, pageCount: Math.max(1, Math.ceil(total / pageSize)), items };
+    return { total, pageCount: Math.max(1, Math.ceil(total / pageSize)), items: items.map(({ session, ...e }) => ({ ...e, customer: customerName(session.user) })) };
   }
 
   async review(exchangeId: string, reviewed: boolean) {
