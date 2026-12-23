@@ -14,7 +14,7 @@ function Track({ hidden }: { hidden?: boolean }) {
     <ul className="marquee-track" aria-hidden={hidden || undefined}>
       {ITEMS.map((t) => (
         <li key={t} className="flex shrink-0 items-center gap-[clamp(1.5rem,3vw,3rem)]">
-          <span className="font-[family-name:var(--font-display)] text-[clamp(1.6rem,3.4vw,2.8rem)] font-[380] leading-none tracking-[-0.015em] text-ink">{t}</span>
+          <span className="font-[family-name:var(--font-display)] text-[clamp(1.6rem,3.4vw,2.8rem)] font-normal leading-none tracking-[-0.015em] text-ink">{t}</span>
           <Sparkle className="h-[0.9rem] w-[0.9rem] text-brass" />
         </li>
       ))}

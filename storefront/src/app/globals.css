@@ -6,9 +6,8 @@
   Layout: 12-column editorial grid, generous whitespace; strict grids where people compare.
   White-first and deliberately single-theme (the brand photographs on warm white).
 */
-/* Only the ₹ glyph of each typeface (SIL Open Font License). Without these, every price downloads two 100 KB "extended Latin" files. */
-@font-face { font-family: "Rupee Inter"; src: url("./fonts/rupee-inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; unicode-range: U+20B9; }
-@font-face { font-family: "Rupee Fraunces"; src: url("./fonts/rupee-fraunces.woff2") format("woff2"); font-weight: 100 900; font-display: swap; unicode-range: U+20B9; }
+/* Only the ₹ glyph of IBM Plex Sans (SIL Open Font License), so prices don't download the whole "extended Latin" file. */
+@font-face { font-family: "Rupee Plex"; src: url("./fonts/rupee-plex.woff2") format("woff2"); font-weight: 100 700; font-display: swap; unicode-range: U+20B9; }
 
 @theme {
   --color-paper: #F5F3EF;
@@ -29,8 +28,9 @@
   --color-danger: #B3261E;
   --color-warning: #8A5E00;
 
-  --font-display: "Rupee Fraunces", var(--font-fraunces), "Iowan Old Style", Georgia, serif;
-  --font-sans: "Rupee Inter", var(--font-inter), "Segoe UI", system-ui, -apple-system, sans-serif;
+  /* One family for everything: headings differ by size and weight. */
+  --font-sans: "Rupee Plex", var(--font-plex), "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-sans);
 
   --ease-out-soft: cubic-bezier(0.2, 0.7, 0.1, 1);
   --ease-in-out-soft: cubic-bezier(0.65, 0, 0.35, 1);
@@ -95,35 +95,31 @@
   }
   .display-xl {
     font-family: var(--font-display);
-    font-weight: 380;
-    font-size: clamp(2.6rem, 6.2vw, 5.6rem);
-    line-height: 0.98;
-    letter-spacing: -0.025em;
-    font-variation-settings: "opsz" 144, "SOFT" 30;
+    font-weight: 500;
+    font-size: clamp(2.35rem, 5.4vw, 4.9rem);
+    line-height: 1.04;
+    letter-spacing: -0.03em;
   }
   .display-lg {
     font-family: var(--font-display);
-    font-weight: 400;
-    font-size: clamp(2rem, 4.2vw, 3.6rem);
-    line-height: 1.04;
-    letter-spacing: -0.02em;
-    font-variation-settings: "opsz" 120, "SOFT" 30;
+    font-weight: 500;
+    font-size: clamp(1.8rem, 3.7vw, 3.15rem);
+    line-height: 1.1;
+    letter-spacing: -0.025em;
   }
   .display-md {
     font-family: var(--font-display);
-    font-weight: 420;
-    font-size: clamp(1.6rem, 2.6vw, 2.4rem);
-    line-height: 1.1;
-    letter-spacing: -0.015em;
-    font-variation-settings: "opsz" 72, "SOFT" 20;
+    font-weight: 500;
+    font-size: clamp(1.45rem, 2.3vw, 2.1rem);
+    line-height: 1.16;
+    letter-spacing: -0.02em;
   }
   .display-sm {
     font-family: var(--font-display);
-    font-weight: 450;
-    font-size: 1.35rem;
+    font-weight: 500;
+    font-size: 1.22rem;
     line-height: 1.2;
     letter-spacing: -0.01em;
-    font-variation-settings: "opsz" 36;
   }
   .prose-body {
     color: var(--color-ink-soft);
@@ -137,7 +133,7 @@
     line-height: 1.2;
     color: var(--color-ink);
     margin: 2.2rem 0 0.8rem;
-    font-weight: 450;
+    font-weight: 600;
   }
   .prose-body p + p { margin-top: 1rem; }
   .prose-body ul, .prose-body ol { margin: 1rem 0; padding-left: 1.25rem; display: grid; gap: 0.4rem; }
