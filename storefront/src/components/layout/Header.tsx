@@ -1,11 +1,11 @@
 'use client';
 
 import clsx from 'clsx';
-import { ChevronLeft, ChevronRight, Hammer, Heart, MapPin, Menu, Phone, Search, ShoppingBag, User } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Hammer, Heart, LayoutGrid, MapPin, Menu, Phone, Search, ShoppingBag, Sparkles, Store, User } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Navigation } from '@/lib/types';
 import { useCart, useSaved, useSession, useSettings } from '../providers';
 import { Logo } from '../ui/misc';
@@ -236,24 +236,34 @@ function Count({ n }: { n: number }) {
   );
 }
 
-/** Category links with a maroon indicator that glides to whichever item is hovered (or the current section). */
+type RowItem = { key: MenuKey | null; id: string; label: string; href: string; isNew?: boolean; menu?: boolean; sub?: boolean; groupStart?: boolean };
+
+/**
+ * Category row: a dark "Shop all" pill, then each parent category as a pill with its mega menu.
+ * A soft highlight pill glides to whichever item is hovered (or the current section).
+ */
 function CategoryRow({ nav, pathname, menu, onHover, onLeaveItem }: { nav: Navigation; pathname: string; menu: MenuKey | null; onHover: (k: MenuKey | null) => void; onLeaveItem: () => void }) {
-  const items: { key: MenuKey | null; id: string; label: string; href: string; isNew?: boolean }[] = [
+  const items: RowItem[] = [
     { key: null, id: 'new', label: 'New arrivals', href: '/shop?sort=new', isNew: true },
-    ...nav.categories.map((c) => ({ key: `cat:${c.slug}` as MenuKey, id: `cat:${c.slug}`, label: c.name, href: `/shop/${c.slug}` })),
+    // Parent categories only; their sub-categories live in each one's mega menu.
+    ...nav.categories.map((c, i): RowItem => ({ key: `cat:${c.slug}` as MenuKey, id: `cat:${c.slug}`, label: c.name, href: `/shop/${c.slug}`, menu: true, groupStart: i === 0 })),
     // Only when there is something to show: an empty store has no rooms or collections yet.
-    ...(nav.rooms.length ? [{ key: 'rooms' as MenuKey, id: 'rooms', label: 'Rooms', href: '/rooms' }] : []),
-    ...(nav.collections.length ? [{ key: 'collections' as MenuKey, id: 'collections', label: 'Collections', href: '/collections' }] : []),
+    ...(nav.rooms.length ? [{ key: 'rooms' as MenuKey, id: 'rooms', label: 'Rooms', href: '/rooms', menu: true, groupStart: true }] : []),
+    ...(nav.collections.length ? [{ key: 'collections' as MenuKey, id: 'collections', label: 'Collections', href: '/collections', menu: true }] : []),
   ];
-  const current = items.find((i) => i.id !== 'new' && pathname.startsWith(i.href))?.id ?? null;
+  // The most specific match wins (a sub-category page highlights its parent).
+  const current =
+    items
+      .filter((i) => i.id !== 'new' && (pathname === i.href || pathname.startsWith(i.href + '/')))
+      .sort((a, b) => b.href.length - a.href.length)[0]?.id ?? null;
   const [hover, setHover] = useState<string | null>(null);
-  const target = (menu ? items.find((i) => i.key === menu)?.id : null) ?? hover ?? current;
+  const target = hover ?? (menu ? items.find((i) => i.key === menu)?.id : null) ?? current;
 
   const row = useRef<HTMLDivElement>(null);
   const [bar, setBar] = useState<{ left: number; width: number } | null>(null);
   useLayoutEffect(() => {
     const el = target ? row.current?.querySelector<HTMLElement>(`[data-nav-id="${target}"]`) : null;
-    setBar(el ? { left: el.offsetLeft + 14, width: el.offsetWidth - 28 } : null);
+    setBar(el ? { left: el.offsetLeft, width: el.offsetWidth } : null);
   }, [target]);
 
   // When the categories don't fit: arrows on the side(s) with more, the mouse wheel scrolls sideways,
@@ -296,7 +306,16 @@ function CategoryRow({ nav, pathname, menu, onHover, onLeaveItem }: { nav: Navig
 
   return (
     <div className="hdr-cats hidden border-t border-line/70 lg:block" onMouseLeave={() => setHover(null)}>
-      <div className="container-x flex items-center gap-4">
+      <div className="container-x flex h-14 items-center gap-3">
+        <Link
+          href="/shop"
+          onMouseEnter={() => onHover(nav.categories[0] ? (`cat:${nav.categories[0].slug}` as MenuKey) : null)}
+          className="hdr-shopall group flex h-9 shrink-0 items-center gap-2 rounded-full bg-ink pl-3.5 pr-4 text-[0.84rem] font-semibold text-paper shadow-[0_6px_16px_-8px_rgb(20_10_8/0.6)] transition-[background-color,transform] duration-300 hover:-translate-y-px hover:bg-accent"
+        >
+          <LayoutGrid className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" strokeWidth={2} />
+          Shop all
+        </Link>
+        <span aria-hidden className="hdr-sep h-6 w-px shrink-0 bg-line-strong" />
         <div className="relative min-w-0 flex-1">
         {more.left && (
           <button type="button" aria-label="Scroll categories left" onClick={() => nudge(-1)} className={clsx(arrow, '-left-4')}>
@@ -311,40 +330,60 @@ function CategoryRow({ nav, pathname, menu, onHover, onLeaveItem }: { nav: Navig
         <div
           ref={row}
           className={clsx(
-            'no-scrollbar relative -ml-3.5 flex h-12 min-w-0 items-stretch overflow-x-auto',
+            'no-scrollbar relative flex h-14 min-w-0 items-center gap-0.5 overflow-x-auto',
             more.right && 'pr-10 [mask-image:linear-gradient(to_right,#000_calc(100%-3rem),transparent)]',
           )}
         >
-          {items.map((item) => (
-            <Link
-              key={item.id}
-              data-nav-id={item.id}
-              href={item.href}
-              onMouseEnter={() => {
-                setHover(item.id);
-                onHover(item.key);
-              }}
-              onFocus={() => onHover(item.key)}
-              onMouseMove={onLeaveItem}
-              aria-expanded={item.key ? menu === item.key : undefined}
-              aria-haspopup={item.key ? 'true' : undefined}
-              data-active={target === item.id || undefined}
-              className={clsx(
-                'hdr-cat relative flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3.5 text-[0.88rem] font-medium transition-colors duration-200',
-                target === item.id ? 'text-accent' : 'text-ink-soft hover:text-ink',
-              )}
-            >
-              {item.label}
-              {item.isNew && <span className="rounded-full bg-accent px-1.5 py-px text-[0.58rem] font-bold uppercase tracking-[0.08em] text-white">New</span>}
-            </Link>
-          ))}
+          {/* The gliding highlight pill sits behind the links. */}
           <span
             aria-hidden
-            className="hdr-bar pointer-events-none absolute bottom-0 h-[2.5px] rounded-full bg-accent transition-[transform,width,opacity] duration-300 ease-[var(--ease-out-soft)]"
-            style={{ transform: `translateX(${bar?.left ?? 0}px)`, width: bar?.width ?? 0, opacity: bar ? 1 : 0 }}
+            className="hdr-bar pointer-events-none absolute left-0 top-1/2 h-9 rounded-full bg-accent/[0.08] ring-1 ring-inset ring-accent/15 transition-[transform,width,opacity] duration-300 ease-[var(--ease-out-soft)]"
+            style={{ transform: `translate(${bar?.left ?? 0}px, -50%)`, width: bar?.width ?? 0, opacity: bar ? 1 : 0 }}
           />
+          {items.map((item) => (
+            <Fragment key={item.id}>
+              {item.groupStart && <span aria-hidden className="hdr-dot mx-1.5 h-1 w-1 shrink-0 rounded-full bg-line-strong" />}
+              <Link
+                data-nav-id={item.id}
+                href={item.href}
+                onMouseEnter={() => {
+                  setHover(item.id);
+                  onHover(item.key);
+                }}
+                onFocus={() => onHover(item.key)}
+                onMouseMove={onLeaveItem}
+                aria-expanded={item.menu && item.key ? menu === item.key : undefined}
+                aria-haspopup={item.menu ? 'true' : undefined}
+                aria-current={current === item.id ? 'page' : undefined}
+                data-active={target === item.id || undefined}
+                className={clsx(
+                  'hdr-cat relative z-[1] flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[0.88rem] transition-colors duration-200',
+                  item.sub ? 'font-normal' : 'font-semibold',
+                  target === item.id ? 'text-accent' : item.sub ? 'text-ink-soft hover:text-ink' : 'text-ink hover:text-accent',
+                )}
+              >
+                {item.isNew && <Sparkles className="h-3.5 w-3.5 text-brass" strokeWidth={2} />}
+                {item.label}
+                {item.isNew && <span className="rounded-full bg-accent px-1.5 py-px text-[0.58rem] font-bold uppercase tracking-[0.08em] text-white">New</span>}
+                {item.menu && (
+                  <ChevronDown
+                    className={clsx('h-3.5 w-3.5 opacity-60 transition-transform duration-300', menu === item.key && 'rotate-180 opacity-100')}
+                    strokeWidth={2}
+                  />
+                )}
+              </Link>
+            </Fragment>
+          ))}
         </div>
         </div>
+        <Link
+          href="/contact"
+          onMouseEnter={() => onHover(null)}
+          className="hdr-cat hidden shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[0.84rem] font-medium text-ink-soft transition-colors hover:bg-paper-2 hover:text-ink xl:flex"
+        >
+          <Store className="h-4 w-4 text-accent" strokeWidth={1.8} />
+          Visit showroom
+        </Link>
         <Link
           href="/contact"
           onMouseEnter={() => onHover(null)}

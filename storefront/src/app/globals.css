@@ -355,7 +355,7 @@
 .site-header .hdr-logo-colour,
 .site-header .hdr-logo-white { transition: opacity 0.45s var(--ease-out-soft), transform 0.5s var(--ease-out-soft); }
 @media (min-width: 64rem) {
-  .site-header[data-home] { margin-bottom: calc(-7.75rem - 2px); }
+  .site-header[data-home] { margin-bottom: calc(-8.25rem - 2px); }
   .site-header[data-over] {
     background: linear-gradient(180deg, rgb(18 12 9 / 0.42) 0%, rgb(18 12 9 / 0.16) 100%);
     -webkit-backdrop-filter: blur(18px) saturate(1.5);
@@ -380,7 +380,12 @@
   .site-header[data-over] .hdr-cat { color: rgb(255 255 255 / 0.84); }
   .site-header[data-over] .hdr-cat:hover,
   .site-header[data-over] .hdr-cat[data-active] { color: #fff; }
-  .site-header[data-over] .hdr-bar { background: #fff; }
+  .site-header[data-over] .hdr-bar { background: rgb(255 255 255 / 0.16); --tw-ring-color: rgb(255 255 255 / 0.3); }
+  .site-header[data-over] .hdr-cat[data-active] { color: #fff; }
+  .site-header[data-over] .hdr-cat svg { color: currentColor; }
+  .site-header[data-over] :is(.hdr-dot, .hdr-sep) { background: rgb(255 255 255 / 0.3); }
+  .site-header[data-over] .hdr-shopall { background: #fff; color: var(--color-ink); }
+  .site-header[data-over] .hdr-shopall:hover { background: var(--color-paper); }
 }
 
 /* Page transitions (View Transitions API): a soft cross-fade, and the product image morphs from card to page. */
