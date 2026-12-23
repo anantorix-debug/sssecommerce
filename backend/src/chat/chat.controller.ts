@@ -72,13 +72,13 @@ export class ChatController {
     await this.log.deleteMine(req.user!.id, id);
   }
 
-  /** Guided chat: an answer staff taught for this question, if there is one. */
+  /** Guided chat: an answer staff taught for this question, or one from the shop's own pages. */
   @Post('taught')
   @HttpCode(200)
   @RateLimit('chatGuided')
   async taught(@Req() req: AppRequest, @Body(zv(taughtBody)) body: { chatId: string; question: string }) {
     const hit = await this.log.match(body.question);
-    if (!hit) return { answer: null };
+    if (!hit) return { answer: null, site: await this.chat.fromSite(body.question) };
     await this.log.record(body.chatId, req.user?.id, { question: body.question, answer: hit.answer, source: 'TAUGHT', taughtAnswerId: hit.id });
     return { answer: hit.answer };
   }
