@@ -459,16 +459,16 @@ export function ChatPanel({ onClose, closing, raised }: { onClose: () => void; c
         className="ios-bar sticky bottom-0 z-10 shrink-0 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
       >
         {locked && (
-          <div role="status" className="ios-tile grid gap-3 rounded-[1.5rem] p-4 text-center">
-            <div className="grid gap-1">
-              <p className="text-[0.98rem] font-semibold">Sign in to keep chatting</p>
-              <p className="text-[0.86rem] leading-snug">You’ve used your {GUEST_QUESTIONS} free questions for today. Sign in and carry on from here.</p>
+          <div role="status" className="ios-tile mx-auto grid w-full max-w-[19rem] gap-2 rounded-[1.25rem] px-3 py-2.5 text-center">
+            <div className="grid gap-0.5">
+              <p className="text-[0.9rem] font-semibold">Sign in to keep chatting</p>
+              <p className="text-[0.8rem] leading-snug">You’ve used today’s {GUEST_QUESTIONS} free questions.</p>
             </div>
             <div className="flex gap-2">
-              <Link href={`/login?next=${encodeURIComponent(pathname)}`} onClick={goSignIn} className="grid h-11 flex-1 place-items-center rounded-full bg-gradient-to-b from-[#C22A3C] to-accent text-[0.9rem] font-semibold text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.4)]">
+              <Link href={`/login?next=${encodeURIComponent(pathname)}`} onClick={goSignIn} className="grid h-9 flex-1 place-items-center rounded-full bg-gradient-to-b from-[#C22A3C] to-accent text-[0.84rem] font-semibold text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.4)]">
                 Sign in
               </Link>
-              <Link href={`/register?next=${encodeURIComponent(pathname)}`} onClick={goSignIn} className="grid h-11 flex-1 place-items-center rounded-full bg-white/70 text-[0.9rem] font-medium hover:bg-white">
+              <Link href={`/register?next=${encodeURIComponent(pathname)}`} onClick={goSignIn} className="grid h-9 flex-1 place-items-center rounded-full bg-white/70 text-[0.84rem] font-medium hover:bg-white">
                 Create account
               </Link>
             </div>
