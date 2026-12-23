@@ -16,18 +16,17 @@ const HINTS = [
   { text: 'தமிழில் பேசலாம்!', lang: 'ta' },
   { text: 'Check delivery to your pincode', lang: 'en' },
 ];
-const HINT_KEY = 'sss-chat-hint';
+const HINT_KEY = 'sss-chat-hint-closed';
 
 export function ChatLauncher() {
   const pathname = usePathname();
   const { compare } = useSaved();
   const [open, setOpen] = useState(false);
   const [hover, setHover] = useState(false);
-  const { hint, dismiss } = useHint();
+  const { hint, dismiss } = useHint(open);
   const button = useRef<HTMLButtonElement>(null);
   const show = () => {
     setHover(false);
-    dismiss();
     setOpen(true);
   };
   const close = useCallback(() => setOpen(false), []);
@@ -79,31 +78,45 @@ export function ChatLauncher() {
 }
 
 /**
- * The floating words beside the character. They appear once per visit, run through the messages, then rest on the
- * first one (desktop) or leave (phones, where they would cover the page). Closing them keeps them away.
+ * The floating words beside the character: they take turns for as long as the chat is closed, and come back after it.
+ * On phones they rest between rounds, so they don't cover the page all the time. The cross hides them for the visit.
  */
-function useHint() {
+function useHint(chatOpen: boolean) {
   const [hint, setHint] = useState<number | null>(null);
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const [closed, setClosed] = useState(false);
 
   useEffect(() => {
+    if (chatOpen || closed) return;
     try {
       if (sessionStorage.getItem(HINT_KEY)) return;
     } catch {
       /* private mode: show them anyway */
     }
-    const phone = window.innerWidth < 1024;
+    const phone = window.innerWidth < 640;
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const at = (ms: number, value: number | null) => timers.current.push(setTimeout(() => setHint(value), ms));
-    at(2500, 0);
-    if (!still) HINTS.slice(1).forEach((_, i) => at(2500 + (i + 1) * 3500, i + 1));
-    at(2500 + HINTS.length * 3500, phone ? null : 0);
-    return () => timers.current.forEach(clearTimeout);
-  }, []);
+    let timer: ReturnType<typeof setTimeout>;
+    const step = (i: number) => {
+      setHint(i);
+      if (still && !phone) return; // one message, no changing
+      const last = still || i === HINTS.length - 1;
+      timer = setTimeout(() => {
+        if (!last) step(i + 1);
+        else if (!phone) step(0);
+        else {
+          setHint(null);
+          timer = setTimeout(() => step(0), 15_000);
+        }
+      }, 4000);
+    };
+    timer = setTimeout(() => step(0), 1500);
+    return () => {
+      clearTimeout(timer);
+      setHint(null);
+    };
+  }, [chatOpen, closed]);
 
   const dismiss = useCallback(() => {
-    timers.current.forEach(clearTimeout);
-    setHint(null);
+    setClosed(true);
     try {
       sessionStorage.setItem(HINT_KEY, '1');
     } catch {

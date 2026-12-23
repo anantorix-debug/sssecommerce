@@ -437,6 +437,7 @@
 .jelly { border-radius: 50%; box-shadow: 0 14px 24px -14px rgb(160 25 45 / 0.5); }
 @media (prefers-reduced-motion: no-preference) {
   .chat-hint { animation: chat-hint-in 0.5s var(--ease-out-soft) both, chat-hint-float 3.6s ease-in-out 0.5s infinite; }
+  .chat-hint:is(:hover, :focus-within) { animation-play-state: paused; }
   .jelly { animation: jelly-wobble 4.2s ease-in-out infinite; }
   .group:hover > .jelly, .group:focus-visible > .jelly { animation: jelly-squish 0.8s ease-out; }
   .mascot-body { animation: mascot-breathe 3.6s ease-in-out infinite; }
