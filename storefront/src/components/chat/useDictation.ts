@@ -29,8 +29,20 @@ const getClass = () => {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition;
 };
 
+/** iPhones and iPads hide these switches, so say exactly where they are. (An iPad calls itself a Mac, but has a touch screen.) */
+const applePermission = (error: string) => {
+  const ua = navigator.userAgent;
+  if (!/iPhone|iPad|iPod/.test(ua) && !(/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return null;
+  if (error === 'service-not-allowed') return 'Turn on Dictation: Settings → General → Keyboard → Enable Dictation. Then tap the mic again.';
+  if (error !== 'not-allowed') return null;
+  return /CriOS|FxiOS|EdgiOS/.test(ua)
+    ? 'The microphone is blocked. Open your phone’s Settings, choose this browser, and turn on Microphone and Speech Recognition.'
+    : 'The microphone is blocked. Tap the menu button in Safari’s address bar → Website Settings → Microphone → Allow. Then reload this page.';
+};
+
 const problem = (error: string) =>
-  error === 'not-allowed' || error === 'service-not-allowed' ? 'Please allow the microphone in your browser, then tap the mic again.'
+  applePermission(error) ? applePermission(error)
+  : error === 'not-allowed' || error === 'service-not-allowed' ? 'Please allow the microphone in your browser, then tap the mic again.'
   : error === 'no-speech' ? 'I didn’t hear anything. Tap the mic and try again.'
   : error === 'audio-capture' ? 'No microphone was found on this device.'
   : error === 'language-not-supported' ? 'This browser can’t listen in that language.'
