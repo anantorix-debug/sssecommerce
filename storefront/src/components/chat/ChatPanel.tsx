@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowUp, History, Mic, Package, Phone, RotateCcw, ShieldCheck, Sofa, Square, Truck, UserRound, X, Volume2, VolumeX } from 'lucide-react';
+import { ArrowUp, ChevronLeft, ChevronRight, History, Mic, Package, Phone, RotateCcw, ShieldCheck, Sofa, Square, Truck, UserRound, Volume2, VolumeX, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -91,7 +91,9 @@ export function ChatPanel({ onClose, closing, raised, leftSide }: { onClose: () 
   const pathname = usePathname();
   const [status, setStatus] = useState<string | null>(null);
   const busy = status !== null;
-  const empty = messages.length === 0;
+  // The back button returns to the welcome screen without losing the chat.
+  const [home, setHome] = useState(false);
+  const empty = home || messages.length === 0;
   // Voice typing adds to whatever is already in the box; the shopper checks it and taps send.
   const typed = useRef('');
   const voice = useDictation((heard) => setInput(`${typed.current} ${heard}`.trim().slice(0, 600)));
@@ -128,8 +130,8 @@ export function ChatPanel({ onClose, closing, raised, leftSide }: { onClose: () 
       /* private mode: the chat just isn't kept between pages */
     }
     const el = list.current;
-    if (el && messages.length) el.scrollTop = el.scrollHeight;
-  }, [messages, status]);
+    if (el) el.scrollTop = messages.length && !home ? el.scrollHeight : 0;
+  }, [messages, status, home]);
 
   const send = useCallback(
     async (raw: string) => {
@@ -158,6 +160,8 @@ export function ChatPanel({ onClose, closing, raised, leftSide }: { onClose: () 
       };
 
       setMessages(history);
+      setHome(false);
+      setShowPast(false);
       setInput('');
       setStatus('Thinking');
       try {
@@ -252,6 +256,7 @@ export function ChatPanel({ onClose, closing, raised, leftSide }: { onClose: () 
         ]),
       );
       setShowPast(false);
+      setHome(false);
     } catch {
       setPastError('We couldn’t open that chat. Please try again.');
     }
@@ -274,6 +279,7 @@ export function ChatPanel({ onClose, closing, raised, leftSide }: { onClose: () 
     setMessages([]);
     session.current = chatId(true);
     setShowPast(false);
+    setHome(false);
     field.current?.focus();
   };
   // On phones the window covers the page, so following a link closes it.
@@ -312,9 +318,21 @@ export function ChatPanel({ onClose, closing, raised, leftSide }: { onClose: () 
     <div ref={list} className="flex h-full flex-col overflow-y-auto overscroll-contain [scrollbar-width:none]">
       <header className={`ios-bar sticky top-0 z-10 flex shrink-0 items-center gap-2 px-4 ${empty ? 'h-[5.5rem]' : 'h-[4.75rem]'}`}>
         {!empty && (
-          <span className="jelly h-[3.25rem] w-[3.25rem] shrink-0">
-            <Mascot mood={mood} />
-          </span>
+          <>
+            <button
+              onClick={() => {
+                setHome(true);
+                panel.current?.focus({ preventScroll: true }); // this button goes away
+              }}
+              aria-label="Back to the start"
+              className="ios-tile grid h-10 w-10 shrink-0 place-items-center rounded-full hover:text-accent"
+            >
+              <ChevronLeft className="h-5 w-5" strokeWidth={1.8} />
+            </button>
+            <span className="jelly h-11 w-11 shrink-0 max-[359px]:hidden">
+              <Mascot mood={mood} />
+            </span>
+          </>
         )}
         {empty && (
           <button
@@ -350,7 +368,7 @@ export function ChatPanel({ onClose, closing, raised, leftSide }: { onClose: () 
         )}
         {empty && !showPast && (
           <div className="grid justify-items-center gap-4 self-center">
-            <span className="jelly h-28 w-28 sm:[@media(max-height:780px)]:hidden">
+            <span className={`jelly ${messages.length ? 'h-14 w-14' : 'h-28 w-28'} sm:[@media(max-height:780px)]:hidden`}>
               <Mascot mood={mood} />
             </span>
             <div className="grid gap-1.5 text-center">
@@ -359,6 +377,15 @@ export function ChatPanel({ onClose, closing, raised, leftSide }: { onClose: () 
                 {ai ? 'I’m Sofi, your AI sales assistant at SSS Furniture. Ask me in English or தமிழ்.' : 'I’m Sofi from SSS Furniture. Tell me what you’re looking for, or pick a question.'}
               </p>
             </div>
+            {messages.length > 0 && (
+              <button onClick={() => setHome(false)} className="ios-tile flex min-h-14 w-full items-center gap-3 rounded-[1.35rem] py-2 pl-4 pr-3 text-left">
+                <span className="grid min-w-0 flex-1 gap-0.5">
+                  <span className="text-[0.9rem] font-medium">Continue your chat</span>
+                  <span className="truncate text-[0.8rem]">{messages.findLast((m) => m.role === 'user')?.text}</span>
+                </span>
+                <ChevronRight aria-hidden className="h-4 w-4 shrink-0" strokeWidth={1.8} />
+              </button>
+            )}
             <div className="grid w-full grid-cols-2 gap-2.5">
               {STARTERS.map((st, i) => {
                 const Icon = STARTER_ICONS[i];
@@ -386,7 +413,7 @@ export function ChatPanel({ onClose, closing, raised, leftSide }: { onClose: () 
             </div>
           </div>
         )}
-        <div className="grid gap-4" role="log" aria-live="polite" aria-busy={busy}>
+        <div className={home ? 'hidden' : 'grid gap-4'} role="log" aria-live="polite" aria-busy={busy}>
           {messages.map((m) =>
             m.role === 'user' ? (
               <div key={m.id} className="ml-6 flex items-end justify-end gap-2">
