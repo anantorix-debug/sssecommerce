@@ -1,16 +1,17 @@
 'use client';
 
 import clsx from 'clsx';
-import { Banknote, Check, ChevronDown, Heart, MapPin, Minus, Phone, Plus, RotateCcw, ShieldCheck, Truck, Wrench } from 'lucide-react';
+import { Banknote, Check, Heart, MapPin, Minus, Phone, Plus, RotateCcw, ShieldCheck, Truck, Wrench } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { call } from '@/lib/client';
-import { deliveryBy, dims, inr, listJoin } from '@/lib/format';
+import { deliveryBy, dims, inr, warrantyLabel } from '@/lib/format';
 import type { Delivery, ProductDetail } from '@/lib/types';
 import { useCart, useSaved, useSettings } from '../providers';
 import { Button } from '../ui/Button';
 import { Price, Stars } from '../ui/misc';
 import { Gallery } from './Gallery';
+import { ProductDetails } from './ProductDetails';
 
 interface Availability {
   variantId: string;
@@ -134,9 +135,10 @@ export function ProductView({ product: p }: { product: ProductDetail }) {
   };
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-12 lg:gap-12">
+    <>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-12 lg:gap-12">
       <div className="min-w-0 lg:col-span-7">
-        <div className="lg:sticky lg:top-24">
+        <div className="lg:sticky lg:top-[calc(var(--header-end)+1rem)] lg:transition-[top] lg:duration-500">
           <Gallery name={p.name} images={images} model={p.model3d} variantName={finishValue?.modelVariant ?? null} />
         </div>
       </div>
@@ -209,7 +211,7 @@ export function ProductView({ product: p }: { product: ProductDetail }) {
         )}
 
         {/* Delivery check, Flipkart-style: deliver-to row, then "Delivery by <date> | <fee>" and services */}
-        <div className="grid gap-4 rounded-xl border border-line bg-surface p-5">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 rounded-[1.25rem] border border-line bg-surface p-4 sm:p-5">
           <p className="text-[0.78rem] font-semibold uppercase tracking-[0.12em] text-muted">Delivery and services</p>
 
           {pincode && !editingPin ? (
@@ -400,9 +402,11 @@ export function ProductView({ product: p }: { product: ProductDetail }) {
         </div>
 
         <ul className="grid gap-3 text-[0.88rem] text-ink-soft">
-          <li className="flex items-center gap-3">
-            <ShieldCheck className="h-5 w-5 text-accent" strokeWidth={1.4} /> {Math.round(p.warrantyMonths / 12)}-year {isMattress ? `${p.brand} warranty against manufacturing defects` : 'warranty on frame and joinery'}
-          </li>
+          {warrantyLabel(p.warrantyMonths) && (
+            <li className="flex items-center gap-3">
+              <ShieldCheck className="h-5 w-5 text-accent" strokeWidth={1.4} /> {warrantyLabel(p.warrantyMonths)} {isMattress ? `${p.brand} warranty against manufacturing defects` : 'warranty on frame and joinery'}
+            </li>
+          )}
           <li className="flex items-center gap-3">
             <RotateCcw className="h-5 w-5 text-accent" strokeWidth={1.4} /> {shopOnly ? 'Returns and exchanges handled at our Salem shop' : p.returnable ? `${p.returnWindowDays}-day returns, collected from your home` : 'This item can’t be returned'}
           </li>
@@ -411,8 +415,11 @@ export function ProductView({ product: p }: { product: ProductDetail }) {
           </li>
         </ul>
 
-        <Details product={p} variant={variant} />
       </div>
+
+    </div>
+
+      <ProductDetails product={p} variant={variant} />
 
       {/* Sticky purchase bar */}
       <div
@@ -439,114 +446,6 @@ export function ProductView({ product: p }: { product: ProductDetail }) {
           )}
         </div>
       </div>
-    </div>
-  );
-}
-
-function Details({ product: p, variant }: { product: ProductDetail; variant: ProductDetail['variants'][number] | null }) {
-  const settings = useSettings();
-  const shopOnly = Boolean(p.badge && /salem shop/i.test(p.badge));
-  const isMattress = p.category?.slug === 'mattresses';
-  const d = variant?.dimensions;
-  return (
-    <div className="divide-y divide-line border-y border-line">
-      <Section title="Overview" open>
-        <p className="whitespace-pre-line">{p.description}</p>
-        {p.attributes.length > 0 && (
-          <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-3 text-[0.88rem]">
-            {p.attributes.map((a) => (
-              <div key={a.key}>
-                <dt className="text-muted">{a.label}</dt>
-                <dd className="text-ink">{a.value}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-      </Section>
-      {d && d.width && (
-        <Section title="Dimensions">
-          <DimensionDiagram length={d.length ?? 0} width={d.width} height={d.height ?? 0} />
-          <dl className="mt-4 grid grid-cols-3 gap-4 text-[0.88rem]">
-            <div>
-              <dt className="text-muted">Width</dt>
-              <dd className="tabular">{d.length} cm</dd>
-            </div>
-            <div>
-              <dt className="text-muted">Depth</dt>
-              <dd className="tabular">{d.width} cm</dd>
-            </div>
-            <div>
-              <dt className="text-muted">Height</dt>
-              <dd className="tabular">{d.height} cm</dd>
-            </div>
-            {variant?.weightKg && (
-              <div>
-                <dt className="text-muted">Weight</dt>
-                <dd className="tabular">{variant.weightKg} kg</dd>
-              </div>
-            )}
-          </dl>
-          <p className="mt-4 text-[0.85rem]">Check that your door, lift and stairway are at least 10 cm wider than the depth. If you’re unsure, send us a photo and we’ll check for you.</p>
-        </Section>
-      )}
-      {(p.materials || p.careInfo) && (
-        <Section title="Materials and care">
-          {p.materials && <p>{p.materials}</p>}
-          {p.careInfo && <p className="mt-3">{p.careInfo}</p>}
-        </Section>
-      )}
-      <Section title={shopOnly ? 'Buying and delivery' : 'Delivery and installation'}>
-        <p>
-          {shopOnly ? 'This one is sold at our Salem shop. Call us or visit to choose your size, and ask us about delivery to your home.' : settings.deliversAllIndia ? 'We deliver across India.' : `We deliver${settings.deliveryCities.length > 0 ? ` in ${listJoin(settings.deliveryCities)}` : ''} with our own team.`} After your order is confirmed you choose a morning or afternoon slot. {shopOnly ? null : p.installationIncluded ? 'We assemble and place this piece, and take the packaging away.' : 'This piece arrives ready to use or with simple assembly.'}
-        </p>
-      </Section>
-      <Section title="Returns and warranty">
-        <p>
-          {shopOnly
-            ? 'Returns and exchanges are handled at our Salem shop.'
-            : p.returnable
-            ? `If it isn’t right, request a return within ${p.returnWindowDays} days of delivery. We collect it, inspect it and refund you.`
-            : 'This item is not returnable.'}{' '}
-          It is covered by a {Math.round(p.warrantyMonths / 12)}-year {isMattress ? `${p.brand} ` : ''}warranty against manufacturing defects.
-        </p>
-      </Section>
-    </div>
-  );
-}
-
-function Section({ title, children, open }: { title: string; children: React.ReactNode; open?: boolean }) {
-  return (
-    <details className="group" open={open}>
-      <summary className="flex cursor-pointer list-none items-center justify-between py-4 font-medium [&::-webkit-details-marker]:hidden">
-        {title}
-        <ChevronDown className="h-4 w-4 transition-transform duration-300 group-open:rotate-180" strokeWidth={1.6} />
-      </summary>
-      <div className="pb-5 text-[0.95rem] leading-relaxed text-ink-soft">{children}</div>
-    </details>
-  );
-}
-
-/** A simple isometric box with width, depth and height marked. */
-function DimensionDiagram({ length, width, height }: { length: number; width: number; height: number }) {
-  return (
-    <svg viewBox="0 0 320 170" className="w-full max-w-sm text-ink" role="img" aria-label={`${length} cm wide, ${width} cm deep, ${height} cm high`}>
-      <g fill="none" stroke="currentColor" strokeWidth="1.2">
-        <path d="M60 60 L200 60 L260 30 L120 30 Z" opacity="0.5" />
-        <path d="M60 60 L60 130 L200 130 L200 60" />
-        <path d="M200 130 L260 100 L260 30" />
-      </g>
-      <g stroke="var(--color-accent)" strokeWidth="1" fill="none">
-        <path d="M60 148 L200 148" />
-        <path d="M60 143 v10 M200 143 v10" />
-        <path d="M210 140 L270 110" />
-        <path d="M276 30 L276 100" />
-        <path d="M271 30 h10 M271 100 h10" />
-      </g>
-      <g fill="var(--color-ink)" fontSize="12" fontFamily="inherit">
-        <text x="130" y="165" textAnchor="middle">{length} cm</text>
-        <text x="244" y="140" textAnchor="start">{width} cm</text>
-        <text x="284" y="70">{height} cm</text>
-      </g>
-    </svg>
+    </>
   );
 }

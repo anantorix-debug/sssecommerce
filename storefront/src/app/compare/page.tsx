@@ -2,6 +2,7 @@
 
 import { GitCompareArrows, X } from 'lucide-react';
 import Image from 'next/image';
+import { warrantyLabel } from '@/lib/format';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useCart, useSaved } from '@/components/providers';
@@ -88,7 +89,7 @@ export default function ComparePage() {
             {labels.map((l) => row(l, (i) => i.attributes.find((a) => a.label === l)?.value ?? '—'))}
             {row('Finishes', (i) => (i.swatches.length ? <span className="flex flex-wrap gap-1.5">{i.swatches.map((s) => <span key={s.id} title={s.value} className="h-4 w-4 rounded-full border border-black/10" style={{ background: s.hex ?? '#ddd' }} />)}</span> : '—'))}
             {row('Installation', (i) => (i.installationIncluded ? 'Included' : 'Not needed'))}
-            {row('Warranty', (i) => `${Math.round(i.warrantyMonths / 12)} years`)}
+            {row('Warranty', (i) => warrantyLabel(i.warrantyMonths) ?? 'None')}
             {row('Returns', (i) => (i.returnWindowDays ? `${i.returnWindowDays} days` : 'Not returnable'))}
           </tbody>
         </table>

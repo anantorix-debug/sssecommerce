@@ -82,7 +82,7 @@ export default async function ProductPage({ params }: { params: Params }) {
       <Reviews product={p} />
 
       {p.completeTheLook.length > 0 && (
-        <section className="py-16 lg:py-20">
+        <section className="py-10 lg:py-14">
           <div className="container-x">
             <SectionHeader eyebrow="Seen together" title="Complete the look" />
           </div>
@@ -90,7 +90,7 @@ export default async function ProductPage({ params }: { params: Params }) {
         </section>
       )}
       {p.related.length > 0 && (
-        <section className="py-16 lg:py-20">
+        <section className="py-10 lg:py-14">
           <div className="container-x">
             <SectionHeader eyebrow={`More ${p.category.name.toLowerCase()}`} title="You may also like" />
           </div>

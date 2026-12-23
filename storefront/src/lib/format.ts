@@ -37,3 +37,6 @@ export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n ==
 
 /** "Salem, Bengaluru and Mumbai" */
 export const listJoin = (items: string[]) => (items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`);
+
+/** "2-year", or "6-month" when it isn't whole years; null when there is no warranty. */
+export const warrantyLabel = (months: number) => (months <= 0 ? null : months % 12 ? `${months}-month` : `${months / 12}-year`);
