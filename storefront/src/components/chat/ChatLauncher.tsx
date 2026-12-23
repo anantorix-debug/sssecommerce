@@ -51,8 +51,8 @@ function Launcher() {
   const open = phase === 'open';
   const [hover, setHover] = useState(false);
   const onCart = pathname === '/cart'; // the words would sit on the checkout button
-  const onLeft = onCart || pathname === '/login' || pathname === '/register'; // the button to press is on the right
-  const { hint, dismiss } = useHint(phase !== 'closed' || onLeft, /^\/(products|account|track)(\/|$)/.test(pathname));
+  const quiet = onCart || pathname === '/login' || pathname === '/register'; // no floating words beside the button to press
+  const { hint, dismiss } = useHint(phase !== 'closed' || quiet, /^\/(products|account|track)(\/|$)/.test(pathname));
   const { user } = useSession();
   useEffect(() => {
     if (!user) return;
@@ -90,7 +90,7 @@ function Launcher() {
 
   return (
     <>
-    {phase !== 'closed' && <ChatPanel onClose={close} closing={phase === 'closing'} raised={raised} leftSide={onLeft} />}
+    {phase !== 'closed' && <ChatPanel onClose={close} closing={phase === 'closing'} raised={raised} />}
     <aside
       aria-label="Shopping assistant"
       onPointerEnter={() => {
@@ -101,7 +101,7 @@ function Launcher() {
       onPointerLeave={() => setHover(false)}
       className={clsx(
         'pointer-events-none fixed right-4 z-[45] flex items-center gap-2 lg:gap-3 [&>*]:pointer-events-auto',
-        onLeft ? 'lg:left-6 lg:right-auto' : 'lg:right-6',
+        quiet ? 'lg:right-0.5' : 'lg:right-6', // small and in the page margin where she would cover the button to press
         raised ? 'bottom-24' : onCart ? 'bottom-24 lg:bottom-6' : 'bottom-[max(1rem,env(safe-area-inset-bottom))] lg:bottom-6',
       )}
     >
@@ -122,7 +122,7 @@ function Launcher() {
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label="Chat with Sofi, our AI shopping assistant"
-        className={clsx('chat-launcher group h-16 w-16 shrink-0 rounded-full lg:h-[5.25rem] lg:w-[5.25rem]', open && 'max-sm:invisible')}
+        className={clsx('chat-launcher group h-16 w-16 shrink-0 rounded-full', quiet ? 'lg:h-11 lg:w-11' : 'lg:h-[5.25rem] lg:w-[5.25rem]', open && 'max-sm:invisible')}
       >
         <span className="jelly block h-full w-full">
           <Mascot mood={hover ? 'happy' : 'idle'} />

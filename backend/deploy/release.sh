@@ -18,6 +18,17 @@ step() { printf '\n==> [%s] %s\n' "$TARGET" "$*"; }
 exec 9> /tmp/sss-shop-release.lock
 flock 9
 
+# next build deletes the previous version's page files, which breaks tabs that are still open ("We couldn't load this page").
+# Keep them for two weeks: file names carry a content hash, so old and new never clash.
+build_next() {
+  local keep; keep="$(mktemp -d)"
+  if [ -d .next/static ]; then cp -a .next/static/. "$keep/"; fi
+  npm run build
+  find "$keep" -type f -mtime +14 -delete
+  cp -an "$keep/." .next/static/ || true
+  rm -rf "$keep"
+}
+
 start_or_reload() { # pm2 app names
   for name in "$@"; do
     if pm2 describe "$name" > /dev/null 2>&1; then pm2 reload "$name" --update-env; else pm2 start "$ECO" --only "$name"; fi
@@ -53,14 +64,14 @@ wait_for "http://127.0.0.1:$API_PORT/v1/health" "API"
 step "Storefront: install, build"
 cd "$APP_DIR/storefront"
 npm ci --include=dev --no-audit --no-fund
-npm run build
+build_next
 start_or_reload "$TARGET-storefront"
 wait_for "http://127.0.0.1:$WEB_PORT/" "Storefront"
 
 step "Admin: install, build"
 cd "$APP_DIR/admin"
 npm ci --include=dev --no-audit --no-fund
-npm run build
+build_next
 start_or_reload "$TARGET-admin"
 wait_for "http://127.0.0.1:$ADMIN_PORT/login" "Admin"
 
