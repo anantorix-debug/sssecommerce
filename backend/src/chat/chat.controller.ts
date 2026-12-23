@@ -1,6 +1,7 @@
-import { Body, Controller, HttpCode, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Req, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
 import { z } from 'zod';
+import { CustomerGuard } from '../auth/guards';
 import { AppError } from '../common/errors';
 import { RateLimit, RateLimitGuard, RateLimitService } from '../common/rate-limit';
 import { AppRequest } from '../common/request';
@@ -36,22 +37,46 @@ export class ChatController {
     private readonly limits: RateLimitService,
   ) {}
 
+  /** Asked each time the chat opens: whether AI is on, and a signed-in customer's own past chats. */
+  @Get()
+  @RateLimit('chatGuided')
+  async status(@Req() req: AppRequest, @Res({ passthrough: true }) res: Response) {
+    res.setHeader('Cache-Control', 'private, no-store');
+    return { ai: this.chat.enabled, chats: req.user ? await this.log.mine(req.user.id) : [] };
+  }
+
+  @Get(':id')
+  @UseGuards(CustomerGuard)
+  @RateLimit('chatGuided')
+  async one(@Req() req: AppRequest, @Param('id', zv(z.uuid())) id: string, @Res({ passthrough: true }) res: Response) {
+    res.setHeader('Cache-Control', 'private, no-store');
+    return this.log.mineOne(req.user!.id, id);
+  }
+
+  @Delete(':id')
+  @UseGuards(CustomerGuard)
+  @HttpCode(204)
+  @RateLimit('chatGuided')
+  async remove(@Req() req: AppRequest, @Param('id', zv(z.uuid())) id: string) {
+    await this.log.deleteMine(req.user!.id, id);
+  }
+
   /** Guided chat: an answer staff taught for this question, if there is one. */
   @Post('taught')
   @HttpCode(200)
   @RateLimit('chatGuided')
-  async taught(@Body(zv(taughtBody)) body: { chatId: string; question: string }) {
+  async taught(@Req() req: AppRequest, @Body(zv(taughtBody)) body: { chatId: string; question: string }) {
     const hit = await this.log.match(body.question);
     if (!hit) return { answer: null };
-    await this.log.record(body.chatId, { question: body.question, answer: hit.answer, source: 'TAUGHT', taughtAnswerId: hit.id });
+    await this.log.record(body.chatId, req.user?.id, { question: body.question, answer: hit.answer, source: 'TAUGHT', taughtAnswerId: hit.id });
     return { answer: hit.answer };
   }
 
   @Post('guided')
   @HttpCode(204)
   @RateLimit('chatGuided')
-  async guided(@Body(zv(guidedBody)) { chatId, ...exchange }: { chatId: string; question: string; answer: string; unanswered: boolean }) {
-    await this.log.record(chatId, { ...exchange, source: 'GUIDED' });
+  async guided(@Req() req: AppRequest, @Body(zv(guidedBody)) { chatId, ...exchange }: { chatId: string; question: string; answer: string; unanswered: boolean }) {
+    await this.log.record(chatId, req.user?.id, { ...exchange, source: 'GUIDED' });
   }
 
   /** Streams the answer as JSON lines. The browser sends the conversation each time; each answer is saved for staff. */
@@ -69,7 +94,7 @@ export class ChatController {
     res.setHeader('Cache-Control', 'no-store, no-transform');
     res.setHeader('X-Accel-Buffering', 'no'); // Nginx passes each line on at once
     res.flushHeaders();
-    await this.chat.reply(body.chatId, body.messages, (e: ChatEvent) => { if (!res.writableEnded && !abort.signal.aborted) res.write(`${JSON.stringify(e)}\n`); }, abort.signal);
+    await this.chat.reply(body.chatId, req.user?.id, body.messages, (e: ChatEvent) => { if (!res.writableEnded && !abort.signal.aborted) res.write(`${JSON.stringify(e)}\n`); }, abort.signal);
     res.end();
   }
 }

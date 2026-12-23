@@ -55,7 +55,7 @@ export class ChatService {
     return this.client !== null;
   }
 
-  async reply(chatId: string, turns: ChatTurn[], emit: (e: ChatEvent) => void, signal: AbortSignal) {
+  async reply(chatId: string, userId: string | undefined, turns: ChatTurn[], emit: (e: ChatEvent) => void, signal: AbortSignal) {
     if (!this.client) return emit({ type: 'error' });
     const seen = new Map<string, Card>();
     let answer = '';
@@ -97,14 +97,14 @@ export class ChatService {
         if (stop !== 'tool_use') break;
       }
       if (!answer.trim() || (stop !== 'end_turn' && stop !== 'max_tokens')) return emit({ type: 'error' });
-      await this.save(chatId, turns, answer, notes.unanswered);
+      await this.save(chatId, userId, turns, answer, notes.unanswered);
       // Cards only for products the answer actually links to, and only ones a lookup really returned.
       const products = [...seen.values()].map((p) => ({ p, at: linkPosition(answer, p.slug) })).filter((x) => x.at >= 0).sort((a, b) => a.at - b.at).map((x) => x.p);
       if (products.length) emit({ type: 'products', products: products.slice(0, 6) });
       emit({ type: 'done' });
     } catch (err) {
       // The shopper closed the page: keep what they had already read.
-      if (signal.aborted) return void (answer.trim() && (await this.save(chatId, turns, answer, notes.unanswered)));
+      if (signal.aborted) return void (answer.trim() && (await this.save(chatId, userId, turns, answer, notes.unanswered)));
       if (err instanceof Anthropic.AuthenticationError) this.logger.error('Claude rejected ANTHROPIC_API_KEY; shoppers get the guided chat instead.');
       else if (err instanceof Anthropic.RateLimitError) this.logger.warn('Claude rate limit reached.');
       else if (err instanceof Anthropic.APIError) this.logger.error(`Claude API error ${err.status ?? ''}: ${err.message}`);
@@ -114,9 +114,9 @@ export class ChatService {
   }
 
   /** For staff to read. A failure here must never spoil the shopper's answer. */
-  private async save(chatId: string, turns: ChatTurn[], answer: string, unanswered: boolean) {
+  private async save(chatId: string, userId: string | undefined, turns: ChatTurn[], answer: string, unanswered: boolean) {
     await this.log
-      .record(chatId, { question: turns[turns.length - 1].text, answer, source: 'AI', unanswered })
+      .record(chatId, userId, { question: turns[turns.length - 1].text, answer, source: 'AI', unanswered })
       .catch((err: Error) => this.logger.error(`Could not save the chat: ${err.message}`));
   }
 
@@ -150,13 +150,22 @@ export class ChatService {
             pageSize: 8,
           });
           for (const p of found.items) seen.set(p.slug, p);
+          // A product named "three-seater" can have a cheaper two-seater choice, so say which choice the price is for.
+          const variants = await this.prisma.variant.findMany({
+            where: { productId: { in: found.items.map((p) => p.id) }, active: true },
+            orderBy: { price: 'asc' },
+            select: { productId: true, title: true, price: true },
+          });
+          const choices = (id: string) => variants.filter((v) => v.productId === id);
           return JSON.stringify({
             totalMatches: found.total,
             products: found.items.map((p) => ({
               name: p.name,
               link: `/products/${p.slug}`,
               category: p.category.name,
-              priceFrom: rupees(p.price),
+              ...(choices(p.id).length > 1
+                ? { choices: choices(p.id).slice(0, 8).map((v) => `${v.title}: ${rupees(v.price)}`) }
+                : { price: rupees(p.price) }),
               ...(p.mrp && p.mrp > p.price ? { mrp: rupees(p.mrp) } : {}),
               ...(p.material ? { material: p.material } : {}),
               ...(p.badge ? { note: p.badge } : {}),
@@ -215,7 +224,15 @@ export class ChatService {
             ? await this.prisma.variant.findFirst({ where: { active: true, product: { slug: productSlug, status: 'ACTIVE' } }, orderBy: { isDefault: 'desc' }, select: { leadTimeDays: true } })
             : null;
           const d = await this.logistics.describe(pincode, variant?.leadTimeDays ?? 0);
-          return JSON.stringify(d.serviceable ? { ...d, deliveryFee: rupees(d.deliveryFee) } : d);
+          if (!d.serviceable) return JSON.stringify(d);
+          const { leadDays: _days, deliveryFee, estimate, ...rest } = d;
+          const { freeDeliveryAbove } = await this.settings.get('checkout');
+          const day = (v: string | Date) => new Date(v).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
+          return JSON.stringify({
+            ...rest,
+            deliveryCharge: freeDeliveryAbove > 0 ? `free on orders above ${rupees(freeDeliveryAbove)}, otherwise ${rupees(deliveryFee)}` : rupees(deliveryFee),
+            estimatedArrival: `${day(estimate.from)} to ${day(estimate.to)}${productSlug ? '' : ' for ready-made pieces; made-to-order pieces take longer'}`,
+          });
         },
       }),
       betaZodTool({
@@ -263,6 +280,8 @@ How to answer
 - Reply in the shopper's language and script (English, Tamil, Tamil in English letters, Hindi and so on). Be warm, plain and brief: usually one to four sentences, or a short list.
 - Product facts, prices, sizes and stock come only from your lookups in this conversation. If a lookup doesn't say, call note_unanswered, then tell the shopper you don't know and offer the shop's phone number. Never guess or promise a discount, a delivery date or custom work.
 - A product whose note mentions the Salem shop is sold only at the showroom, not online: say so and give the phone number.
+- Say which size or choice a price is for when a product has several, and only call a piece within budget if the size the shopper needs is.
+- Your earlier replies in this chat came from lookups you no longer see. Look things up again when you need details; don't apologise for or withdraw them unless a new lookup differs.
 - When you suggest products, pick at most four that fit and link each by name with the exact link from the lookup, like [Name](/products/example). The website shows a photo card for every product you link, so don't repeat every detail. Only use links from lookups, the pages below, /shop/<category slug>, /track, /cart and /contact.
 - Ask one short question when the need is unclear (room, size, budget), but show something useful first if you can.
 - Formatting: plain sentences, **bold** and "- " lists only. No headings, tables or images.

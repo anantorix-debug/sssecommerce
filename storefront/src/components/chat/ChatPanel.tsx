@@ -1,8 +1,9 @@
 'use client';
 
-import { ArrowUp, Mic, Package, Phone, RotateCcw, ShieldCheck, Sofa, Square, Truck, UserRound, X } from 'lucide-react';
+import { ArrowUp, History, Mic, Package, Phone, RotateCcw, ShieldCheck, Sofa, Square, Truck, UserRound, X } from 'lucide-react';
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { call } from '@/lib/client';
 import { inr } from '@/lib/format';
 import type { ProductCard } from '@/lib/types';
 import { useSession, useSettings } from '../providers';
@@ -12,6 +13,7 @@ import { askAssistant } from './assistant';
 import { ChatText } from './ChatText';
 import { type GuideReply, guide, reportGuided, STARTERS } from './guide';
 import { Mascot, type Mood } from './Mascot';
+import { type PastChat, PastChats } from './PastChats';
 import { useDictation, VOICE_LANGS } from './useDictation';
 
 interface Message {
@@ -27,6 +29,7 @@ interface Message {
 const STARTER_ICONS = [Sofa, Truck, Package, ShieldCheck, Phone];
 const STORE_KEY = 'sss-chat';
 const ID_KEY = 'sss-chat-id';
+const OWNER_KEY = 'sss-chat-user';
 const newId = () => Math.random().toString(36).slice(2);
 
 function load(): Message[] {
@@ -59,7 +62,12 @@ function chatId(fresh = false): string {
 
 export function ChatPanel({ onClose, closing, raised }: { onClose: () => void; closing: boolean; raised: boolean }) {
   const settings = useSettings();
-  const { user } = useSession();
+  const { user, ready } = useSession();
+  // The page may have been built before AI was switched on or off, so ask each time the chat opens.
+  const [ai, setAi] = useState(settings.chatAi);
+  const [past, setPast] = useState<PastChat[]>([]);
+  const [showPast, setShowPast] = useState(false);
+  const [pastError, setPastError] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>(load);
   const session = useRef('');
   const [input, setInput] = useState('');
@@ -129,7 +137,7 @@ export function ChatPanel({ onClose, closing, raised }: { onClose: () => void; c
         const last = messages[messages.length - 1];
         // Fixed buttons, and a pincode we asked for ourselves, never need AI.
         const simple = STARTERS.some((s) => s.label === text) || (/^\d{6}$/.test(text) && (!last || last.guided));
-        if (settings.chatAi && !simple) {
+        if (ai && !simple) {
           const result = await askAssistant(id, history, controller.signal, {
             onText: (t) => {
               setStatus('');
@@ -155,8 +163,76 @@ export function ChatPanel({ onClose, closing, raised }: { onClose: () => void; c
         setStatus(null);
       }
     },
-    [messages, settings, cancelVoice],
+    [messages, settings, cancelVoice, ai],
   );
+
+  const userId = user?.id ?? null;
+  // On a shared computer, one person's chat must not stay on screen for the next.
+  useLayoutEffect(() => {
+    if (!ready) return;
+    try {
+      const owner = sessionStorage.getItem(OWNER_KEY);
+      if (owner && owner !== userId) {
+        abort.current?.abort();
+        abort.current = null;
+        setStatus(null);
+        setMessages([]);
+        session.current = chatId(true);
+      }
+      if (userId) sessionStorage.setItem(OWNER_KEY, userId);
+      else sessionStorage.removeItem(OWNER_KEY);
+    } catch {
+      /* private mode keeps nothing between pages anyway */
+    }
+  }, [ready, userId]);
+
+  // Refreshed whenever the welcome screen shows, so a chat just finished is in the list.
+  useEffect(() => {
+    if (!ready || !empty) return;
+    let live = true;
+    call<{ ai: boolean; chats: PastChat[] }>('/store/chat')
+      .then((r) => {
+        if (!live) return;
+        setAi(r.ai);
+        setPast(userId ? r.chats : []);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [ready, userId, empty]);
+
+  const openPast = async (id: string) => {
+    setPastError(null);
+    try {
+      const chat = await call<{ id: string; exchanges: { id: string; question: string; answer: string; source: string }[] }>(`/store/chat/${id}`);
+      session.current = chat.id;
+      try {
+        sessionStorage.setItem(ID_KEY, chat.id);
+      } catch {
+        /* the chat still continues while this window is open */
+      }
+      setMessages(
+        chat.exchanges.flatMap((e) => [
+          { id: `${e.id}-q`, role: 'user' as const, text: e.question },
+          { id: `${e.id}-a`, role: 'assistant' as const, text: e.answer, guided: e.source !== 'AI' },
+        ]),
+      );
+      setShowPast(false);
+    } catch {
+      setPastError('We couldn’t open that chat. Please try again.');
+    }
+  };
+  const deletePast = async (id: string) => {
+    if (!window.confirm('Delete this chat? This can’t be undone.')) return;
+    setPastError(null);
+    try {
+      await call(`/store/chat/${id}`, { method: 'DELETE' });
+      setPast((all) => all.filter((c) => c.id !== id));
+    } catch {
+      setPastError('We couldn’t delete that chat. Please try again.');
+    }
+  };
 
   const restart = () => {
     abort.current?.abort();
@@ -164,12 +240,16 @@ export function ChatPanel({ onClose, closing, raised }: { onClose: () => void; c
     setStatus(null);
     setMessages([]);
     session.current = chatId(true);
+    setShowPast(false);
     field.current?.focus();
   };
   // On phones the window covers the page, so following a link closes it.
   const onNavigate = () => {
     if (window.innerWidth < 640) onClose();
   };
+
+  const given = user?.name?.trim().split(/\s+/)[0].slice(0, 20);
+  const firstName = given && given[0].toUpperCase() + given.slice(1);
 
   return (
     <div
@@ -206,15 +286,18 @@ export function ChatPanel({ onClose, closing, raised }: { onClose: () => void; c
       </header>
 
       <div className="grid flex-1 content-start px-4 py-4">
-        {empty && (
+        {empty && showPast && (
+          <PastChats chats={past} error={pastError} onOpen={openPast} onDelete={deletePast} onBack={() => setShowPast(false)} />
+        )}
+        {empty && !showPast && (
           <div className="grid justify-items-center gap-4 self-center">
             <span className="jelly h-28 w-28 sm:[@media(max-height:780px)]:hidden">
               <Mascot mood={mood} />
             </span>
             <div className="grid gap-1.5 text-center">
-              <p className="font-[family-name:var(--font-display)] text-[1.65rem] leading-tight">Vanakkam!</p>
+              <p className="font-[family-name:var(--font-display)] text-[1.65rem] leading-tight">{firstName ? `Hello, ${firstName}!` : 'Hello!'}</p>
               <p className="mx-auto max-w-[19rem] text-[0.93rem] leading-relaxed">
-                {settings.chatAi ? 'I’m the shop’s AI assistant. Ask me in English, தமிழ் or any language you like.' : 'Type what you’re looking for, or pick a question.'}
+                {ai ? `${firstName ? 'Good to see you. ' : ''}I’m the shop’s AI assistant. Ask me in English or தமிழ்.` : firstName ? 'Good to see you. What are you looking for today?' : 'Type what you’re looking for, or pick a question.'}
               </p>
             </div>
             <div className="grid w-full grid-cols-2 gap-2.5">
@@ -233,6 +316,14 @@ export function ChatPanel({ onClose, closing, raised }: { onClose: () => void; c
                   </button>
                 );
               })}
+              {past.length > 0 && (
+                <button onClick={() => setShowPast(true)} className="ios-tile flex min-h-14 items-center gap-2.5 rounded-[1.35rem] px-3 py-2 text-left text-[0.87rem] font-medium leading-tight">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-b from-[#C22A3C] to-accent text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.45),0_4px_10px_-4px_rgb(142_16_18/0.6)]">
+                    <History className="h-[18px] w-[18px]" strokeWidth={1.7} />
+                  </span>
+                  Your past chats
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -318,7 +409,7 @@ export function ChatPanel({ onClose, closing, raised }: { onClose: () => void; c
             }}
             rows={1}
             maxLength={600}
-            placeholder={settings.chatAi ? 'Ask about furniture or delivery' : 'Try “teak bed” or your pincode'}
+            placeholder={ai ? 'Ask about furniture or delivery' : 'Try “teak bed” or your pincode'}
             aria-label="Your message"
             className="field-sizing-content max-h-28 min-h-10 min-w-0 flex-1 resize-none bg-transparent py-2 text-base outline-none placeholder:text-ink-soft"
           />
@@ -348,8 +439,8 @@ export function ChatPanel({ onClose, closing, raised }: { onClose: () => void; c
           </button>
         </div>
         <p className="mt-2 px-2 text-center text-[0.72rem] leading-snug">
-          {settings.chatAi && 'AI can make mistakes, so check key details before you order. '}
-          Chats are saved for up to 90 days to improve our help. Please don’t share card, OTP or password details. <Link href="/policies/privacy" onClick={onNavigate} className="underline underline-offset-2">Privacy</Link>
+          {ai && 'AI can make mistakes, so check key details. '}
+          Chats are saved for up to 90 days{user ? ' in your account and' : ''} to improve our help. Don’t share card, OTP or password details. <Link href="/policies/privacy" onClick={onNavigate} className="underline underline-offset-2">Privacy</Link>
         </p>
       </form>
     </div>

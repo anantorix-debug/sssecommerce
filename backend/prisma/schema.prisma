@@ -43,6 +43,7 @@ model User {
   reviews         Review[]
   returns         ReturnRequest[]
   carts           Cart[]
+  chats           ChatSession[]
 }
 
 model Address {
@@ -1094,14 +1095,18 @@ enum ChatSource {
   TAUGHT
 }
 
-/// One visitor conversation. Holds no name, account, email or IP address.
+/// One visitor conversation. Holds no name, email or IP address.
 model ChatSession {
   id        String         @id @default(uuid())
+  // Set for signed-in customers, so they can reopen their own chats. Never shown to staff.
+  userId    String?
+  user      User?          @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime       @default(now())
   lastAt    DateTime       @default(now())
   exchanges ChatExchange[]
 
   @@index([lastAt])
+  @@index([userId, lastAt])
 }
 
 /// One question and the answer the shopper got. Phone numbers, emails and card numbers are masked before saving.

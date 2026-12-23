@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ChatSource, Prisma } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
 import { notFound } from '../common/errors';
 import { SettingsService } from '../common/settings.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -33,13 +34,17 @@ export class ChatLogService {
     return maskPersonal(text, [store.phone, store.email]);
   }
 
-  async record(chatId: string, e: { question: string; answer: string; source: ChatSource; unanswered?: boolean; taughtAnswerId?: string }) {
+  async record(chatId: string, userId: string | undefined, e: { question: string; answer: string; source: ChatSource; unanswered?: boolean; taughtAnswerId?: string }) {
     const [question, answer] = await Promise.all([this.mask(e.question), this.mask(e.answer)]);
+    const existing = await this.prisma.chatSession.findUnique({ where: { id: chatId }, select: { userId: true } });
+    // Never add to a chat that belongs to another account (a shared computer, or a guessed id).
+    const id = existing?.userId && existing.userId !== userId ? randomUUID() : chatId;
     await this.prisma.$transaction([
-      this.prisma.chatSession.createMany({ data: { id: chatId }, skipDuplicates: true }),
-      this.prisma.chatSession.update({ where: { id: chatId }, data: { lastAt: new Date() } }),
+      this.prisma.chatSession.createMany({ data: { id, userId }, skipDuplicates: true }),
+      // A chat started before signing in joins the account.
+      this.prisma.chatSession.update({ where: { id }, data: { lastAt: new Date(), ...(userId ? { userId } : {}) } }),
       this.prisma.chatExchange.create({
-        data: { sessionId: chatId, question, answer, source: e.source, unanswered: e.unanswered ?? false, taughtAnswerId: e.taughtAnswerId },
+        data: { sessionId: id, question, answer, source: e.source, unanswered: e.unanswered ?? false, taughtAnswerId: e.taughtAnswerId },
       }),
     ]);
   }
@@ -59,6 +64,30 @@ export class ChatLogService {
 
   async match(text: string) {
     return bestMatch(text, await this.taught());
+  }
+
+  // ── The customer's own chats ──
+  async mine(userId: string) {
+    const rows = await this.prisma.chatSession.findMany({
+      where: { userId, exchanges: { some: {} } },
+      orderBy: { lastAt: 'desc' },
+      take: 30,
+      select: { id: true, lastAt: true, exchanges: { orderBy: { createdAt: 'asc' }, take: 1, select: { question: true } } },
+    });
+    return rows.map((r) => ({ id: r.id, lastAt: r.lastAt, title: r.exchanges[0].question.slice(0, 120) }));
+  }
+
+  async mineOne(userId: string, id: string) {
+    const row = await this.prisma.chatSession.findFirst({
+      where: { id, userId },
+      select: { id: true, exchanges: { orderBy: { createdAt: 'desc' }, take: 30, select: { id: true, question: true, answer: true, source: true } } },
+    });
+    if (!row) throw notFound('Chat');
+    return { id: row.id, exchanges: row.exchanges.reverse() };
+  }
+
+  async deleteMine(userId: string, id: string) {
+    await this.prisma.chatSession.deleteMany({ where: { id, userId } });
   }
 
   // ── Admin ──
@@ -104,7 +133,7 @@ export class ChatLogService {
   }
 
   async session(id: string) {
-    const row = await this.prisma.chatSession.findUnique({ where: { id }, include: { exchanges: { orderBy: { createdAt: 'asc' } } } });
+    const row = await this.prisma.chatSession.findUnique({ where: { id }, select: { id: true, createdAt: true, exchanges: { orderBy: { createdAt: 'asc' } } } });
     if (!row) throw notFound('Chat');
     return row;
   }
