@@ -37,13 +37,22 @@ export class CartService {
   async findOrCreate(req: AppRequest, res: Response) {
     const existing = await this.find(req);
     if (existing) {
-      if (req.cookies?.[CART_COOKIE] !== existing.token) this.setCookie(res, existing.token);
+      if (req.cookies?.[CART_COOKIE] !== existing.token) this.useToken(req, res, existing.token);
       return existing;
     }
     const token = randomToken(24);
     const cart = await this.prisma.cart.create({ data: { token, userId: req.user?.id }, include: { items: true } });
-    this.setCookie(res, token);
+    this.useToken(req, res, token);
     return cart;
+  }
+
+  /**
+   * Sets the cart cookie for the browser and for the rest of this request, so the cart
+   * returned by the same call (e.g. after a guest's first add to cart) is the one just created.
+   */
+  private useToken(req: AppRequest, res: Response, token: string) {
+    this.setCookie(res, token);
+    req.cookies = { ...(req.cookies ?? {}), [CART_COOKIE]: token };
   }
 
   async priced(req: AppRequest) {
