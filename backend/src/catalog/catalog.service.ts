@@ -9,6 +9,7 @@ export interface ProductQuery {
   room?: string;
   collection?: string;
   q?: string;
+  brand?: string[];
   material?: string[];
   finish?: string[];
   seating?: string[];
@@ -204,9 +205,12 @@ export class CatalogService {
       const values = q[key];
       if (values?.length) filters.push({ attributes: { some: { key, value: { in: values } } } });
     }
+    if (q.brand?.length) filters.push({ brand: { in: q.brand } });
     if (q.finish?.length) filters.push({ options: { some: { values: { some: { value: { in: q.finish } } } } } });
     if (q.minPrice !== undefined || q.maxPrice !== undefined) {
-      filters.push({ minPrice: { gte: q.minPrice ?? 0, lte: q.maxPrice ?? Number.MAX_SAFE_INTEGER } });
+      // Prices are 32-bit integers in the database; a larger number makes the query fail.
+      const cap = (n: number) => Math.min(n, 2_147_483_647);
+      filters.push({ minPrice: { gte: cap(q.minPrice ?? 0), ...(q.maxPrice !== undefined ? { lte: cap(q.maxPrice) } : {}) } });
     }
     if (q.maxWidth) filters.push({ variants: { some: { active: true, widthCm: { lte: q.maxWidth } } } });
     if (q.inStock) filters.push({ id: { in: await this.inStockProductIds() } });
@@ -255,8 +259,8 @@ export class CatalogService {
 
   private async facets(where: Prisma.ProductWhereInput) {
     const ids = (await this.prisma.product.findMany({ where, select: { id: true } })).map((p) => p.id);
-    if (!ids.length) return { attributes: [], finishes: [], price: { min: 0, max: 0 } };
-    const [attrs, finishes, price] = await Promise.all([
+    if (!ids.length) return { attributes: [], finishes: [], brands: [], price: { min: 0, max: 0 } };
+    const [attrs, finishes, price, brands] = await Promise.all([
       this.prisma.productAttribute.groupBy({
         by: ['key', 'label', 'value'],
         where: { productId: { in: ids }, filterable: true },
@@ -268,6 +272,7 @@ export class CatalogService {
         select: { value: true, swatchHex: true, option: { select: { productId: true } } },
       }),
       this.prisma.product.aggregate({ where: { id: { in: ids } }, _min: { minPrice: true }, _max: { minPrice: true } }),
+      this.prisma.product.groupBy({ by: ['brand'], where: { id: { in: ids } }, _count: { _all: true } }),
     ]);
     const grouped = new Map<string, { key: string; label: string; values: { value: string; count: number }[] }>();
     for (const a of attrs) {
@@ -282,6 +287,11 @@ export class CatalogService {
     return {
       attributes: [...grouped.values()],
       finishes: [...finishMap.values()].map((f) => ({ value: f.value, hex: f.hex, count: f.products.size })).sort((a, b) => b.count - a.count),
+      // Filters travel in the URL as comma lists, so a brand with a comma in its name can't be offered.
+      brands: brands
+        .filter((b) => b.brand && !b.brand.includes(','))
+        .map((b) => ({ value: b.brand, count: b._count._all }))
+        .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value)),
       price: { min: price._min.minPrice ?? 0, max: price._max.minPrice ?? 0 },
     };
   }

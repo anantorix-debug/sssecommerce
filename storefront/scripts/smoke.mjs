@@ -32,6 +32,7 @@ for (const [label, viewport] of [['desktop', { width: 1440, height: 900 }], ['ph
   await visit('/', async () => (await page.locator('h1').count()) === 1);
   await visit('/shop', async () => (await page.locator('a[href^="/products/"]').count()) > 0);
   const productHref = await page.locator('a[href^="/products/"]').first().getAttribute('href');
+  await visit('/shop?minPrice=8000000', async () => (await page.locator('a[href^="/products/"]').count()) > 0); // "Above ₹80,000"
   await visit('/search?q=bed');
   await visit('/wishlist');
   await visit('/cart');

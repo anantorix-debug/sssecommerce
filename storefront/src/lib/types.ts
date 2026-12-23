@@ -37,6 +37,8 @@ export interface ProductList {
   facets: {
     attributes: { key: string; label: string; values: { value: string; count: number }[] }[];
     finishes: { value: string; hex: string | null; count: number }[];
+    /** Missing only while an older API is still running. */
+    brands?: { value: string; count: number }[];
     price: { min: number; max: number };
   };
 }

@@ -1,13 +1,14 @@
 'use client';
 
 import clsx from 'clsx';
-import { ChevronDown, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowDownUp, ChevronDown, Search, SlidersHorizontal, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { type CSSProperties, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { call } from '@/lib/client';
 import { inr, plural } from '@/lib/format';
 import type { ProductCard as Card, ProductList } from '@/lib/types';
+import { useToast } from '../providers';
 import { ProductCard } from '../product/ProductCard';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/misc';
@@ -29,7 +30,7 @@ const PRICE_BANDS = [
   { label: 'Above ₹80,000', min: 8_000_000, max: undefined },
 ];
 
-const FILTER_KEYS = ['material', 'finish', 'seating', 'style', 'minPrice', 'maxPrice', 'maxWidth', 'inStock'];
+const FILTER_KEYS = ['brand', 'material', 'finish', 'seating', 'style', 'minPrice', 'maxPrice', 'maxWidth', 'inStock'];
 
 /** Page links to show: first, last, and two either side of the current page; null marks a gap ("…"). */
 function pageWindow(current: number, count: number): (number | null)[] {
@@ -58,7 +59,9 @@ export function Listing({ data, base, emptyHint }: { data: ProductList; base: Re
   }, [data]);
 
   const selected = (key: string) => params.get(key)?.split(',').filter(Boolean) ?? [];
-  const activeCount = FILTER_KEYS.filter((k) => params.get(k)).length;
+  const { notify } = useToast();
+  // The two ends of a price range count as one filter.
+  const activeCount = FILTER_KEYS.filter((k) => params.get(k) && !(k === 'maxPrice' && params.get('minPrice'))).length;
 
   const navigate = (mutate: (p: URLSearchParams) => void) => {
     const next = new URLSearchParams(params.toString());
@@ -94,6 +97,8 @@ export function Listing({ data, base, emptyHint }: { data: ProductList; base: Re
       const url = new URLSearchParams(params.toString());
       url.set('page', String(next.page));
       window.history.replaceState(null, '', `${pathname}?${url.toString()}`);
+    } catch {
+      notify('We couldn’t load more pieces. Please try again.', { tone: 'error' });
     } finally {
       setLoadingMore(false);
     }
@@ -101,13 +106,13 @@ export function Listing({ data, base, emptyHint }: { data: ProductList; base: Re
 
   const chips = useMemo(() => {
     const out: { label: string; remove: () => void }[] = [];
-    for (const key of ['material', 'finish', 'seating', 'style']) {
+    for (const key of ['brand', 'material', 'finish', 'seating', 'style']) {
       for (const v of selected(key)) out.push({ label: v, remove: () => toggle(key, v) });
     }
     if (params.get('minPrice') || params.get('maxPrice')) {
       const min = Number(params.get('minPrice') ?? 0);
       const max = params.get('maxPrice');
-      out.push({ label: max ? `${inr(min)} – ${inr(Number(max))}` : `Above ${inr(min)}`, remove: () => navigate((p) => { p.delete('minPrice'); p.delete('maxPrice'); }) });
+      out.push({ label: max ? (min ? `${inr(min)} – ${inr(Number(max))}` : `Up to ${inr(Number(max))}`) : `Above ${inr(min)}`, remove: () => navigate((p) => { p.delete('minPrice'); p.delete('maxPrice'); }) });
     }
     if (params.get('maxWidth')) out.push({ label: `Fits ${params.get('maxWidth')} cm`, remove: () => setValue('maxWidth', null) });
     if (params.get('inStock')) out.push({ label: 'In stock', remove: () => setValue('inStock', null) });
@@ -118,6 +123,8 @@ export function Listing({ data, base, emptyHint }: { data: ProductList; base: Re
   const sort = params.get('sort') ?? (base.q ? 'relevance' : 'featured');
   const sorts = base.q ? [{ value: 'relevance', label: 'Most relevant' }, ...SORTS] : SORTS;
   const facets = data.facets;
+  const brands = facets.brands ?? [];
+  const shown = Math.min(100, Math.round(((data.page - 1) * data.pageSize + items.length) / Math.max(1, data.total) * 100));
   const filterPanels = (
     <FacetPanels facets={facets} selected={selected} toggle={toggle} params={params} setValue={setValue} navigate={navigate} />
   );
@@ -125,9 +132,14 @@ export function Listing({ data, base, emptyHint }: { data: ProductList; base: Re
   return (
     <div>
       {/* Toolbar */}
-      <div className="sticky top-[4.5rem] z-30 -mx-[clamp(1rem,4vw,3rem)] border-y border-line bg-paper/92 px-[clamp(1rem,4vw,3rem)] backdrop-blur-xl">
+      <div className="sticky top-[var(--header-end)] z-30 transition-[top] duration-500 ease-[var(--ease-out-soft)] -mx-[clamp(1rem,4vw,3rem)] border-y border-line bg-paper/92 px-[clamp(1rem,4vw,3rem)] backdrop-blur-xl">
         <div className="flex h-14 items-center gap-2">
           <div className="hidden items-center gap-1 lg:flex">
+            {brands.length > 1 && (
+              <Dropdown label="Brand" count={selected('brand').length}>
+                <BrandPanel brands={brands} selected={selected('brand')} toggle={(v) => toggle('brand', v)} />
+              </Dropdown>
+            )}
             {facets.attributes.map((a) => (
               <Dropdown key={a.key} label={a.label} count={selected(a.key).length}>
                 <div className="grid max-h-80 gap-1 overflow-y-auto">
@@ -147,10 +159,10 @@ export function Listing({ data, base, emptyHint }: { data: ProductList; base: Re
               </Dropdown>
             )}
             <Dropdown label="Price" count={params.get('minPrice') || params.get('maxPrice') ? 1 : 0}>
-              <PricePanel params={params} navigate={navigate} />
+              <PricePanel key={`${params.get('minPrice')}-${params.get('maxPrice')}`} range={facets.price} params={params} navigate={navigate} />
             </Dropdown>
             <Dropdown label="Size" count={params.get('maxWidth') ? 1 : 0}>
-              <WidthPanel value={params.get('maxWidth')} onChange={(v) => setValue('maxWidth', v)} />
+              <WidthPanel key={params.get('maxWidth') ?? ''} value={params.get('maxWidth')} onChange={(v) => setValue('maxWidth', v)} />
             </Dropdown>
             <label className="ml-1 flex cursor-pointer items-center gap-2 rounded-full px-3 py-2 text-[0.86rem] hover:bg-ink/[0.05]">
               <input type="checkbox" className="h-4 w-4 accent-[var(--color-accent)]" checked={Boolean(params.get('inStock'))} onChange={(e) => setValue('inStock', e.target.checked ? '1' : null)} />
@@ -161,12 +173,12 @@ export function Listing({ data, base, emptyHint }: { data: ProductList; base: Re
           <button onClick={() => setSheet('filter')} className="flex items-center gap-2 rounded-full border border-line-strong px-4 py-2 text-[0.86rem] lg:hidden">
             <SlidersHorizontal className="h-4 w-4" strokeWidth={1.5} /> Filter{activeCount ? ` (${activeCount})` : ''}
           </button>
-          <button onClick={() => setSheet('sort')} className="flex items-center gap-2 rounded-full border border-line-strong px-4 py-2 text-[0.86rem] lg:hidden">
-            Sort
+          <button onClick={() => setSheet('sort')} className="flex min-w-0 items-center gap-2 rounded-full border border-line-strong px-4 py-2 text-[0.86rem] lg:hidden">
+            <ArrowDownUp className="h-4 w-4 shrink-0" strokeWidth={1.5} /> <span className="truncate">{params.get('sort') ? sorts.find((s) => s.value === sort)?.label : 'Sort'}</span>
           </button>
 
           <div className="ml-auto flex items-center gap-4">
-            <p className="hidden text-[0.85rem] text-muted sm:block" aria-live="polite">
+            <p className="whitespace-nowrap text-[0.85rem] text-muted" aria-live="polite">
               {pending ? 'Updating…' : plural(data.total, 'piece')}
             </p>
             <label className="hidden items-center gap-2 text-[0.86rem] lg:flex">
@@ -216,9 +228,16 @@ export function Listing({ data, base, emptyHint }: { data: ProductList; base: Re
       {/* Pagination: load more for people, numbered links for crawlers */}
       {items.length > 0 && (
         <div className="mt-14 grid justify-items-center gap-4">
-          <p className="text-[0.85rem] text-muted">
-            Showing {items.length} of {data.total}
-          </p>
+          <div className="grid justify-items-center gap-2.5">
+            <p className="text-[0.85rem] text-muted">
+              Showing {items.length} of {data.total}
+            </p>
+            {data.pageCount > 1 && (
+              <div aria-hidden className="h-[3px] w-48 overflow-hidden rounded-full bg-line">
+                <div className="h-full origin-left rounded-full bg-accent transition-transform duration-700 ease-[var(--ease-out-soft)]" style={{ transform: `scaleX(${shown / 100})` }} />
+              </div>
+            )}
+          </div>
           {page < data.pageCount && (
             <Button variant="secondary" onClick={loadMore} loading={loadingMore}>
               Load more
@@ -290,6 +309,16 @@ function FacetPanels({ facets, selected, toggle, params, setValue, navigate }: {
 }) {
   return (
     <div className="divide-y divide-line">
+      {(facets.brands?.length ?? 0) > 1 && (
+        <details className="group py-2" open={selected('brand').length > 0}>
+          <summary className="flex cursor-pointer list-none items-center justify-between py-2 font-medium">
+            Brand <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="pb-2">
+            <BrandPanel brands={facets.brands!} selected={selected('brand')} toggle={(v) => toggle('brand', v)} />
+          </div>
+        </details>
+      )}
       {facets.attributes.map((a) => (
         <details key={a.key} className="group py-2" open={selected(a.key).length > 0}>
           <summary className="flex cursor-pointer list-none items-center justify-between py-2 font-medium">
@@ -320,7 +349,7 @@ function FacetPanels({ facets, selected, toggle, params, setValue, navigate }: {
           Price <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
         </summary>
         <div className="pb-3">
-          <PricePanel params={params} navigate={navigate} />
+          <PricePanel key={`${params.get('minPrice')}-${params.get('maxPrice')}`} range={facets.price} params={params} navigate={navigate} />
         </div>
       </details>
       <details className="group py-2">
@@ -328,7 +357,7 @@ function FacetPanels({ facets, selected, toggle, params, setValue, navigate }: {
           Size <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
         </summary>
         <div className="pb-3">
-          <WidthPanel value={params.get('maxWidth')} onChange={(v) => setValue('maxWidth', v)} />
+          <WidthPanel key={params.get('maxWidth') ?? ''} value={params.get('maxWidth')} onChange={(v) => setValue('maxWidth', v)} />
         </div>
       </details>
       <label className="flex items-center justify-between py-4 font-medium">
@@ -339,12 +368,50 @@ function FacetPanels({ facets, selected, toggle, params, setValue, navigate }: {
   );
 }
 
-function PricePanel({ params, navigate }: { params: URLSearchParams; navigate: (m: (p: URLSearchParams) => void) => void }) {
+/** With many brands, a search box narrows the list. */
+function BrandPanel({ brands, selected, toggle }: { brands: { value: string; count: number }[]; selected: string[]; toggle: (v: string) => void }) {
+  const [q, setQ] = useState('');
+  const list = brands.filter((b) => b.value.toLowerCase().includes(q.trim().toLowerCase()));
+  return (
+    <div className="grid gap-2">
+      {brands.length > 10 && (
+        <label className="flex h-10 items-center gap-2 rounded-full border border-line-strong bg-surface px-3.5 focus-within:border-ink">
+          <Search aria-hidden className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.6} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a brand" aria-label="Find a brand" className="min-w-0 flex-1 bg-transparent text-[0.88rem] focus:outline-none" />
+        </label>
+      )}
+      <div className="grid max-h-72 gap-1 overflow-y-auto">
+        {list.map((b) => (
+          <CheckRow key={b.value} label={b.value} count={b.count} checked={selected.includes(b.value)} onChange={() => toggle(b.value)} />
+        ))}
+        {!list.length && <p className="px-2 py-2 text-[0.86rem] text-muted">No brand matches “{q}”.</p>}
+      </div>
+    </div>
+  );
+}
+
+function PricePanel({ range, params, navigate }: { range: { min: number; max: number }; params: URLSearchParams; navigate: (m: (p: URLSearchParams) => void) => void }) {
   const min = params.get('minPrice');
   const max = params.get('maxPrice');
+  const [from, setFrom] = useState(min && Number(min) ? String(Number(min) / 100) : '');
+  const [to, setTo] = useState(max ? String(Number(max) / 100) : '');
+  const apply = (e: React.FormEvent) => {
+    e.preventDefault();
+    let lo = from ? Math.round(Number(from) * 100) : 0;
+    let hi = to ? Math.round(Number(to) * 100) : null;
+    if (hi !== null && hi < lo) [lo, hi] = [hi, lo];
+    navigate((p) => {
+      p.delete('minPrice');
+      p.delete('maxPrice');
+      if (lo) p.set('minPrice', String(lo));
+      if (hi) p.set('maxPrice', String(hi));
+    });
+  };
+  // Only bands this page has pieces in.
+  const bands = PRICE_BANDS.filter((b) => (b.max ?? Infinity) >= range.min && b.min <= range.max);
   return (
     <div className="grid gap-1">
-      {PRICE_BANDS.map((b) => {
+      {bands.map((b) => {
         const active = String(b.min) === (min ?? '0') && (b.max ? String(b.max) === max : !max) && Boolean(min || max);
         return (
           <CheckRow
@@ -367,6 +434,17 @@ function PricePanel({ params, navigate }: { params: URLSearchParams; navigate: (
           />
         );
       })}
+      <form onSubmit={apply} className="mt-2 grid gap-2 border-t border-line px-2 pt-3">
+        <p className="text-[0.8rem] text-muted">Or set your own range (₹)</p>
+        <div className="flex items-center gap-2">
+          <input type="number" min={0} inputMode="numeric" aria-label="Lowest price in rupees" value={from} onChange={(e) => setFrom(e.target.value)} placeholder={String(Math.floor(range.min / 100))} className="h-10 w-full min-w-0 rounded-md border border-line-strong bg-surface px-3 text-[0.88rem]" />
+          <span aria-hidden className="text-muted">–</span>
+          <input type="number" min={0} inputMode="numeric" aria-label="Highest price in rupees" value={to} onChange={(e) => setTo(e.target.value)} placeholder={String(Math.ceil(range.max / 100))} className="h-10 w-full min-w-0 rounded-md border border-line-strong bg-surface px-3 text-[0.88rem]" />
+          <Button size="sm" type="submit" className="h-10">
+            Go
+          </Button>
+        </div>
+      </form>
     </div>
   );
 }

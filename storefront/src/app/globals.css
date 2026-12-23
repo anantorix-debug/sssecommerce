@@ -322,6 +322,7 @@
   to { opacity: 1; transform: none; }
 }
 @keyframes sheet-in-right { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes modal-in { from { opacity: 0; transform: translateY(18px) scale(0.97); } to { opacity: 1; transform: none; } }
 @keyframes sheet-in-bottom { from { transform: translateY(100%); } to { transform: none; } }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes pin-pulse {
@@ -466,6 +467,13 @@
   -webkit-backdrop-filter: blur(16px) saturate(1.8);
   backdrop-filter: blur(16px) saturate(1.8);
   box-shadow: 0 14px 32px -12px rgb(50 8 14 / 0.45);
+}
+/* Where the sticky header currently ends, so sticky bars below it neither hide behind it nor leave a gap. */
+:root { --header-end: 7.5rem; }
+:root:has(.site-header[data-tucked]) { --header-end: 0px; }
+@media (min-width: 1024px) {
+  :root { --header-end: 8.375rem; }
+  :root:has(.site-header[data-tucked]) { --header-end: 4.75rem; }
 }
 /* Keyboard focus on the character is a soft glow instead of a ring. */
 .chat-launcher:focus-visible { outline: none; border-radius: 50%; filter: drop-shadow(0 0 9px rgb(255 120 140 / 0.95)) drop-shadow(0 0 3px rgb(255 255 255 / 0.9)); }

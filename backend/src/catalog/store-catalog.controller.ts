@@ -18,6 +18,7 @@ const productQuery = z.object({
   room: z.string().max(80).optional(),
   collection: z.string().max(80).optional(),
   q: z.string().max(100).optional(),
+  brand: list,
   material: list,
   finish: list,
   seating: list,

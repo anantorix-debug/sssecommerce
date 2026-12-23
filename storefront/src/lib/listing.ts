@@ -4,7 +4,7 @@ import type { ProductList } from './types';
 
 export type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-const PASS = ['material', 'finish', 'seating', 'style', 'minPrice', 'maxPrice', 'maxWidth', 'inStock', 'sort', 'page'];
+const PASS = ['brand', 'material', 'finish', 'seating', 'style', 'minPrice', 'maxPrice', 'maxWidth', 'inStock', 'sort', 'page'];
 
 /** Builds the API query for a listing page from its fixed scope plus the visitor's filters. */
 export async function fetchListing(scope: Record<string, string>, searchParams: Awaited<SearchParams>) {

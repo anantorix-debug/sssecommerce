@@ -1,13 +1,17 @@
 'use client';
 
 import clsx from 'clsx';
-import { Box, GitCompareArrows, Heart } from 'lucide-react';
-import { type CSSProperties, useState } from 'react';
+import { Box, Eye, GitCompareArrows, Heart } from 'lucide-react';
+import dynamic from 'next/dynamic';
+import { type CSSProperties, useCallback, useState } from 'react';
 import type { ProductCard as Card } from '@/lib/types';
 import { TransitionLink } from '../motion';
 import { useSaved } from '../providers';
 import { Img } from '../ui/Img';
 import { Price, Stars } from '../ui/misc';
+
+const loadQuickView = () => import('./QuickView').then((m) => m.QuickView);
+const QuickView = dynamic(loadQuickView, { ssr: false });
 
 interface Props {
   product: Card;
@@ -18,10 +22,12 @@ interface Props {
   showCompare?: boolean;
 }
 
-/** Product card: second image on hover, finish swatches swap the image, wishlist and compare toggles. */
+/** Product card: second image on hover, finish swatches swap the image, quick view, wishlist and compare. */
 export function ProductCard({ product: p, priority, sizes = '(min-width: 1280px) 25vw, (min-width: 768px) 33vw, 50vw', className, style, showCompare = true }: Props) {
   const { wishlist, toggleWishlist, compare, toggleCompare } = useSaved();
   const [swatch, setSwatch] = useState<number | null>(null);
+  const [quick, setQuick] = useState(false);
+  const closeQuick = useCallback(() => setQuick(false), []);
   const saved = wishlist.has(p.id);
   const comparing = compare.includes(p.id);
   const active = swatch !== null ? p.swatches[swatch] : null;
@@ -31,14 +37,14 @@ export function ProductCard({ product: p, priority, sizes = '(min-width: 1280px)
   return (
     <article className={clsx('group relative grid min-w-0 content-start gap-3', className)} style={style}>
       <div className="relative">
-        <TransitionLink href={href} className="shine-hover relative block aspect-[4/5] overflow-hidden bg-paper-2" aria-label={p.name}>
+        <TransitionLink href={href} className="shine-hover relative block aspect-[4/5] overflow-hidden rounded-[1.1rem] bg-paper-2" aria-label={p.name}>
           <span data-vt-image className="absolute inset-0 block">
             <Img
               image={image}
               alt={image?.alt ?? p.name}
               sizes={sizes}
               priority={priority}
-              className={clsx('object-cover transition-[opacity,transform] duration-700 ease-[var(--ease-out-soft)]', p.hoverImage && !active && 'group-hover:opacity-0')}
+              className={clsx('object-cover transition-[opacity,transform] duration-700 ease-[var(--ease-out-soft)]', p.hoverImage && !active ? 'group-hover:opacity-0' : 'group-hover:scale-[1.04]')}
             />
           </span>
           {p.hoverImage && !active && (
@@ -74,7 +80,7 @@ export function ProductCard({ product: p, priority, sizes = '(min-width: 1280px)
               aria-pressed={comparing}
               aria-label={comparing ? `Remove ${p.name} from compare` : `Add ${p.name} to compare`}
               className={clsx(
-                'grid h-9 w-9 place-items-center rounded-full backdrop-blur transition-[opacity,transform] duration-300 hover:scale-105',
+                'hidden h-9 w-9 place-items-center rounded-full backdrop-blur sm:grid transition-[opacity,transform] duration-300 hover:scale-105',
                 comparing ? 'bg-accent text-white opacity-100' : 'bg-paper/92 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100',
               )}
             >
@@ -82,6 +88,17 @@ export function ProductCard({ product: p, priority, sizes = '(min-width: 1280px)
             </button>
           )}
         </div>
+
+        <button
+          onClick={() => setQuick(true)}
+          onPointerEnter={() => void loadQuickView()}
+          aria-haspopup="dialog"
+          aria-label={`Quick view: ${p.name}`}
+          className="absolute bottom-2.5 right-2.5 flex h-10 w-10 items-center justify-center gap-2 rounded-full bg-paper/92 text-[0.86rem] font-medium shadow-[0_8px_24px_-12px_rgb(0_0_0/0.4)] backdrop-blur transition-[opacity,translate,background-color,color] duration-300 ease-[var(--ease-out-soft)] hover:bg-ink hover:text-paper focus-visible:translate-y-0 focus-visible:opacity-100 lg:inset-x-3 lg:bottom-3 lg:right-3 lg:h-11 lg:w-auto lg:translate-y-2 lg:opacity-0 lg:group-hover:translate-y-0 lg:group-hover:opacity-100"
+        >
+          <Eye className="h-[17px] w-[17px]" strokeWidth={1.6} />
+          <span className="hidden lg:inline">Quick view</span>
+        </button>
       </div>
 
       <div className="grid gap-1.5">
@@ -118,6 +135,7 @@ export function ProductCard({ product: p, priority, sizes = '(min-width: 1280px)
           </div>
         )}
       </div>
+      {quick && <QuickView product={p} finish={active?.value ?? null} onClose={closeQuick} />}
     </article>
   );
 }
@@ -125,7 +143,7 @@ export function ProductCard({ product: p, priority, sizes = '(min-width: 1280px)
 export function ProductCardSkeleton() {
   return (
     <div className="grid gap-3">
-      <div className="skeleton aspect-[4/5]" />
+      <div className="skeleton aspect-[4/5] rounded-[1.1rem]" />
       <div className="skeleton h-4 w-3/4" />
       <div className="skeleton h-4 w-1/3" />
     </div>

@@ -49,12 +49,12 @@ export default async function CategoryPage({ params, searchParams }: { params: P
   return (
     <div className="container-x pb-10 pt-8">
       <Breadcrumbs items={crumbs} />
-      <header className="mt-6 grid gap-5 lg:grid-cols-12 lg:items-end">
+      <header className="mt-4 grid gap-3 sm:mt-6 sm:gap-5 lg:grid-cols-12 lg:items-end">
         <h1 className="display-xl lg:col-span-7">{category.name}</h1>
         {category.description && <p className="max-w-lg text-[1.02rem] text-ink-soft lg:col-span-5 lg:justify-self-end">{category.description}</p>}
       </header>
       {category.subcategories.length > 0 && (
-        <nav aria-label={`${category.parent?.name ?? category.name} types`} className="no-scrollbar mt-8 flex gap-2 overflow-x-auto">
+        <nav aria-label={`${category.parent?.name ?? category.name} types`} className="no-scrollbar mt-6 flex gap-2 overflow-x-auto sm:mt-8">
           <Chip href={`/shop/${parentSlug}`} active={!category.parent}>
             All {category.parent?.name.toLowerCase() ?? category.name.toLowerCase()}
           </Chip>
@@ -65,7 +65,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
           ))}
         </nav>
       )}
-      <div className="mt-10">
+      <div className="mt-6 sm:mt-10">
         <Suspense>
           <Listing data={data} base={{ category: category.slug }} emptyHint="New pieces are on their way. In the meantime, browse the rest of the shop." />
         </Suspense>

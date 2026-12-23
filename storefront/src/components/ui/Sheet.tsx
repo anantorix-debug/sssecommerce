@@ -9,9 +9,11 @@ interface SheetProps {
   open: boolean;
   onClose: () => void;
   title: string;
-  side?: 'right' | 'left' | 'bottom';
+  /** 'modal' is a centred window on larger screens and a bottom sheet on phones. */
+  side?: 'right' | 'left' | 'bottom' | 'modal';
   children: ReactNode;
   footer?: ReactNode;
+  footerClassName?: string;
   width?: string;
   hideTitle?: boolean;
 }
@@ -22,7 +24,7 @@ const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select,t
  * Side or bottom sheet used for the mini cart, filters, mobile menu and quick views.
  * Traps focus, closes on Escape and backdrop click, returns focus to the trigger, locks page scroll.
  */
-export function Sheet({ open, onClose, title, side = 'right', children, footer, width = 'min(440px, 100vw)', hideTitle }: SheetProps) {
+export function Sheet({ open, onClose, title, side = 'right', children, footer, footerClassName, width = 'min(440px, 100vw)', hideTitle }: SheetProps) {
   const panel = useRef<HTMLDivElement>(null);
   const opener = useRef<Element | null>(null);
 
@@ -60,7 +62,9 @@ export function Sheet({ open, onClose, title, side = 'right', children, footer, 
   if (!open || typeof document === 'undefined') return null;
 
   const position =
-    side === 'bottom'
+    side === 'modal'
+      ? 'inset-x-0 bottom-0 max-h-[90svh] overflow-hidden rounded-t-2xl animate-[sheet-in-bottom_.38s_var(--ease-out-soft)] sm:inset-0 sm:m-auto sm:h-fit sm:w-[min(58rem,calc(100vw-3rem))] sm:rounded-[1.75rem] sm:animate-[modal-in_.38s_var(--ease-out-soft)]'
+      : side === 'bottom'
       ? 'inset-x-0 bottom-0 max-h-[88svh] rounded-t-2xl animate-[sheet-in-bottom_.38s_var(--ease-out-soft)]'
       : side === 'left'
         ? 'inset-y-0 left-0 animate-[sheet-in-right_.38s_var(--ease-out-soft)_reverse]'
@@ -75,7 +79,7 @@ export function Sheet({ open, onClose, title, side = 'right', children, footer, 
         aria-modal="true"
         aria-label={title}
         className={clsx('absolute flex flex-col bg-paper shadow-[0_0_60px_rgb(0_0_0/0.18)]', position)}
-        style={side === 'bottom' ? undefined : { width }}
+        style={side === 'bottom' || side === 'modal' ? undefined : { width }}
       >
         <div className={clsx('flex items-center justify-between gap-4 border-b border-line px-5 py-4', hideTitle && 'sr-only')}>
           <h2 className="display-sm">{title}</h2>
@@ -84,7 +88,7 @@ export function Sheet({ open, onClose, title, side = 'right', children, footer, 
           </button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
-        {footer && <div className="border-t border-line bg-paper px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{footer}</div>}
+        {footer && <div className={clsx('border-t border-line bg-paper px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]', footerClassName)}>{footer}</div>}
       </div>
     </div>,
     document.body,
