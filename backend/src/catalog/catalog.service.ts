@@ -630,31 +630,34 @@ export class CatalogService {
     return rows.map(toProductCard).filter((c) => off(c) > 0).sort((a, b) => off(b) - off(a)).slice(0, limit);
   }
 
-  /** Categories that have live products, each with a product photo and the cheapest price. */
+  /** Top-level categories that have live products (counting their sub-categories), each with a photo and the cheapest price. */
   async categoryTiles() {
-    const cats = await this.prisma.category.findMany({
-      where: { products: { some: { status: 'ACTIVE' } } },
+    // Top-level categories only; each counts the live products in itself and its sub-categories.
+    const parents = await this.prisma.category.findMany({
+      where: { parentId: null },
       orderBy: { sort: 'asc' },
-      select: { id: true, name: true, slug: true, imageKey: true, parent: { select: { slug: true } } },
+      select: { id: true, name: true, slug: true, imageKey: true, children: { select: { id: true } } },
     });
-    return Promise.all(
-      cats.map(async (c) => {
-        const [count, top] = await Promise.all([
-          this.prisma.product.count({ where: { status: 'ACTIVE', categoryId: c.id } }),
-          this.prisma.product.findFirst({ where: { status: 'ACTIVE', categoryId: c.id }, orderBy: [{ featured: 'desc' }, { soldCount: 'desc' }, { publishedAt: 'asc' }], include: productCardInclude }),
+    const tiles = await Promise.all(
+      parents.map(async (c) => {
+        const inCat = { status: 'ACTIVE' as const, categoryId: { in: [c.id, ...c.children.map((x) => x.id)] } };
+        const [count, top, minPrice] = await Promise.all([
+          this.prisma.product.count({ where: inCat }),
+          this.prisma.product.findFirst({ where: inCat, orderBy: [{ featured: 'desc' }, { soldCount: 'desc' }, { publishedAt: 'asc' }], include: productCardInclude }),
+          this.prisma.product.aggregate({ where: { ...inCat, minPrice: { gt: 0 } }, _min: { minPrice: true } }),
         ]);
         const card = top ? toProductCard(top) : null;
-        const minPrice = await this.prisma.product.aggregate({ where: { status: 'ACTIVE', categoryId: c.id, minPrice: { gt: 0 } }, _min: { minPrice: true } });
         return {
           name: c.name,
           slug: c.slug,
-          href: c.parent ? `/shop/${c.parent.slug}/${c.slug}` : `/shop/${c.slug}`,
+          href: `/shop/${c.slug}`,
           image: c.imageKey ? { url: mediaUrl(c.imageKey)!, width: null, height: null, alt: c.name, placeholder: null } : card?.image ?? null,
           count,
           fromPrice: minPrice._min.minPrice ?? null,
         };
       }),
     );
+    return tiles.filter((t) => t.count > 0);
   }
 
   /** Brands with live products: name, product count, a photo and a search link. */
