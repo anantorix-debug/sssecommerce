@@ -26,7 +26,25 @@ const HINTS = [
 ];
 const HINT_KEY = 'sss-chat-hint-closed';
 
+/** Sofi arrives once the page has loaded and settled: her moving artwork should never slow the first view. */
 export function ChatLauncher() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout>;
+    const soon = () => {
+      t = setTimeout(() => setReady(true), 1800);
+    };
+    if (document.readyState === 'complete') soon();
+    else window.addEventListener('load', soon, { once: true });
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('load', soon);
+    };
+  }, []);
+  return ready ? <Launcher /> : null;
+}
+
+function Launcher() {
   const pathname = usePathname();
   const { compare } = useSaved();
   const [phase, setPhase] = useState<'closed' | 'open' | 'closing'>('closed');
@@ -73,7 +91,8 @@ export function ChatLauncher() {
   return (
     <>
     {phase !== 'closed' && <ChatPanel onClose={close} closing={phase === 'closing'} raised={raised} leftSide={onLeft} />}
-    <div
+    <aside
+      aria-label="Shopping assistant"
       onPointerEnter={() => {
         setHover(true);
         if (!open) smileSound(20_000);
@@ -109,7 +128,7 @@ export function ChatLauncher() {
           <Mascot mood={hover ? 'happy' : 'idle'} />
         </span>
       </button>
-    </div>
+    </aside>
     </>
   );
 }

@@ -6,13 +6,17 @@
   Layout: 12-column editorial grid, generous whitespace; strict grids where people compare.
   White-first and deliberately single-theme (the brand photographs on warm white).
 */
+/* Only the ₹ glyph of each typeface (SIL Open Font License). Without these, every price downloads two 100 KB "extended Latin" files. */
+@font-face { font-family: "Rupee Inter"; src: url("./fonts/rupee-inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; unicode-range: U+20B9; }
+@font-face { font-family: "Rupee Fraunces"; src: url("./fonts/rupee-fraunces.woff2") format("woff2"); font-weight: 100 900; font-display: swap; unicode-range: U+20B9; }
+
 @theme {
   --color-paper: #F5F3EF;
   --color-paper-2: #ECE8E1;
   --color-surface: #FFFFFF;
   --color-ink: #191714;
   --color-ink-soft: #46423B;
-  --color-muted: #77716A;
+  --color-muted: #68625B;
   --color-line: #E3DED5;
   --color-line-strong: #CCC5B8;
   --color-accent: #8E1012;
@@ -25,8 +29,8 @@
   --color-danger: #B3261E;
   --color-warning: #8A5E00;
 
-  --font-display: var(--font-fraunces), "Iowan Old Style", Georgia, serif;
-  --font-sans: var(--font-inter), "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: "Rupee Fraunces", var(--font-fraunces), "Iowan Old Style", Georgia, serif;
+  --font-sans: "Rupee Inter", var(--font-inter), "Segoe UI", system-ui, -apple-system, sans-serif;
 
   --ease-out-soft: cubic-bezier(0.2, 0.7, 0.1, 1);
   --ease-in-out-soft: cubic-bezier(0.65, 0, 0.35, 1);

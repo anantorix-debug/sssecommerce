@@ -217,11 +217,14 @@ export function Listing({ data, base, emptyHint }: { data: ProductList; base: Re
             action={activeCount ? <Button onClick={clearAll} variant="secondary">Clear filters</Button> : <Link href="/shop" className="link-underline">Shop all furniture</Link>}
           />
         ) : (
+          <>
+          <h2 className="sr-only">Products</h2>
           <div className="grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 md:grid-cols-3 xl:grid-cols-4">
             {items.map((p, i) => (
               <ProductCard key={`${p.id}-${i}`} product={p} priority={i < 4} className={i < 4 ? undefined : 'reveal'} style={{ '--reveal-delay': `${(i % 4) * 70}ms` } as CSSProperties} />
             ))}
           </div>
+          </>
         )}
       </div>
 

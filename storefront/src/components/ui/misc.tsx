@@ -106,11 +106,11 @@ export function Skeleton({ className }: { className?: string }) {
   return <div aria-hidden className={clsx('skeleton rounded-sm', className)} />;
 }
 
-export function EmptyState({ title, body, action, icon }: { title: string; body?: string; action?: ReactNode; icon?: ReactNode }) {
+export function EmptyState({ title, body, action, icon, as: Heading = 'h2' }: { title: string; /** h1 when this is the whole page. */ as?: 'h1' | 'h2'; body?: string; action?: ReactNode; icon?: ReactNode }) {
   return (
     <div className="mx-auto grid max-w-md justify-items-center gap-4 py-16 text-center">
       {icon && <div className="grid h-14 w-14 place-items-center rounded-full bg-paper-2 text-ink-soft">{icon}</div>}
-      <h2 className="display-md">{title}</h2>
+      <Heading className="display-md">{title}</Heading>
       {body && <p className="text-ink-soft">{body}</p>}
       {action}
     </div>

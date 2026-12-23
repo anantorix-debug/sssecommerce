@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { permanentRedirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { ProductRail } from '@/components/product/ProductRail';
-import { ProductView } from '@/components/product/ProductView';
+import { ProductView, ProductViewFromUrl } from '@/components/product/ProductView';
 import { Reviews } from '@/components/product/Reviews';
 import { JsonLd } from '@/components/ui/JsonLd';
 import { Breadcrumbs, SectionHeader } from '@/components/ui/misc';
@@ -54,7 +54,7 @@ export default async function ProductPage({ params }: { params: Params }) {
       lowPrice: (Math.min(...prices) / 100).toFixed(2),
       highPrice: (Math.max(...prices) / 100).toFixed(2),
       offerCount: p.variants.length,
-      availability: 'https://schema.org/InStock',
+      availability: p.badge && /salem shop/i.test(p.badge) ? 'https://schema.org/InStoreOnly' : 'https://schema.org/InStock',
       url: `${siteUrl}/products/${p.slug}`,
     },
     ...(p.rating.count > 0
@@ -74,8 +74,8 @@ export default async function ProductPage({ params }: { params: Params }) {
     <>
       <div className="container-x pb-6 pt-6">
         <Breadcrumbs items={[...p.breadcrumbs, { label: p.name }]} className="mb-6" />
-        <Suspense>
-          <ProductView product={p} />
+        <Suspense fallback={<ProductView product={p} />}>
+          <ProductViewFromUrl product={p} />
         </Suspense>
       </div>
 

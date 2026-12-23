@@ -22,8 +22,14 @@ interface Availability {
   delivery: Delivery | null;
 }
 
-export function ProductView({ product: p }: { product: ProductDetail }) {
-  const params = useSearchParams();
+/** Reads ?finish= / ?variant= in the browser. The page shows ProductView itself until then, so the server sends full content. */
+export function ProductViewFromUrl({ product }: { product: ProductDetail }) {
+  return <ProductView product={product} params={useSearchParams()} />;
+}
+
+const NO_PARAMS = new URLSearchParams();
+
+export function ProductView({ product: p, params = NO_PARAMS }: { product: ProductDetail; params?: Pick<URLSearchParams, 'get' | 'toString'> }) {
   const router = useRouter();
   const pathname = usePathname();
   const { add, busy } = useCart();

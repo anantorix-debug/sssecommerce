@@ -316,7 +316,7 @@ export function ChatPanel({ onClose, closing, raised, leftSide }: { onClose: () 
     >
     {/* One scroller: messages slide under the glass bars at the top and bottom. */}
     <div ref={list} className="flex h-full flex-col overflow-y-auto overscroll-contain [scrollbar-width:none]">
-      <header className={`ios-bar sticky top-0 z-10 flex shrink-0 items-center gap-2 px-4 ${empty ? 'h-[5.5rem]' : 'h-[4.75rem]'}`}>
+      <div className={`ios-bar sticky top-0 z-10 flex shrink-0 items-center gap-2 px-4 ${empty ? 'h-[5.5rem]' : 'h-[4.75rem]'}`}>
         {!empty && (
           <>
             <button
@@ -360,7 +360,7 @@ export function ChatPanel({ onClose, closing, raised, leftSide }: { onClose: () 
         <button onClick={onClose} className={`${empty ? 'ml-auto ' : ''}ios-tile grid h-10 w-10 place-items-center rounded-full hover:text-accent`} aria-label="Close chat">
           <X className="h-5 w-5" strokeWidth={1.7} />
         </button>
-      </header>
+      </div>
 
       <div className="grid flex-1 content-start px-4 py-4">
         {empty && showPast && (

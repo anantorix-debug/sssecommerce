@@ -110,7 +110,7 @@ export function OrderItems({ order, actions }: { order: OrderDetail; actions?: (
     <ul className="divide-y divide-line">
       {order.items.map((i) => (
         <li key={i.id} className="flex gap-4 py-4">
-          <Link href={`/products/${i.productSlug}`} className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-paper-2">
+          <Link href={`/products/${i.productSlug}`} tabIndex={-1} aria-hidden="true" className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-paper-2">
             {i.image && <Image src={i.image} alt="" fill sizes="80px" className="object-cover" />}
           </Link>
           <div className="grid min-w-0 flex-1 content-start gap-1 text-[0.9rem]">
@@ -133,13 +133,15 @@ export function OrderItems({ order, actions }: { order: OrderDetail; actions?: (
 export function OrderTotals({ order }: { order: OrderDetail }) {
   const t = order.totals;
   return (
-    <dl className="grid gap-2 text-[0.9rem]">
+    <div className="grid gap-2 text-[0.9rem]">
+    <dl className="grid gap-2">
       <div className="flex justify-between"><dt className="text-ink-soft">Subtotal</dt><dd className="tabular">{inr(t.subtotal)}</dd></div>
       {t.discount > 0 && <div className="flex justify-between text-success"><dt>Coupon {t.couponCode}</dt><dd className="tabular">−{inr(t.discount)}</dd></div>}
       <div className="flex justify-between"><dt className="text-ink-soft">Delivery</dt><dd className="tabular">{t.delivery ? inr(t.delivery) : 'Free'}</dd></div>
       <div className="flex justify-between border-t border-line pt-3 font-medium"><dt>Total</dt><dd className="tabular">{inr(t.total)}</dd></div>
-      <p className="text-[0.78rem] text-muted">Includes {inr(t.taxIncluded)} GST · {order.paymentMethod === 'COD' ? 'Cash on delivery' : order.payment?.status === 'CAPTURED' ? 'Paid online' : 'Online payment'}</p>
     </dl>
+      <p className="text-[0.78rem] text-muted">Includes {inr(t.taxIncluded)} GST · {order.paymentMethod === 'COD' ? 'Cash on delivery' : order.payment?.status === 'CAPTURED' ? 'Paid online' : 'Online payment'}</p>
+    </div>
   );
 }
 

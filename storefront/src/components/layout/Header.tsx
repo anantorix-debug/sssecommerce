@@ -98,7 +98,7 @@ export function Header({ nav }: { nav: Navigation }) {
       <div className="scroll-progress" aria-hidden />
 
       {/* 1. Brand strip */}
-      <div className="relative z-[61] bg-ink text-paper">
+      <div role="region" aria-label="Store information" className="relative z-[61] bg-ink text-paper">
         <div className="container-x flex h-9 items-center gap-6 text-[0.76rem]">
           <ShowroomStatus className="hidden shrink-0 lg:flex" />
           <AnnouncementTicker className="min-w-0 flex-1" />

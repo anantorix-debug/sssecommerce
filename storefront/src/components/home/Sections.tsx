@@ -225,12 +225,12 @@ export function ShowroomSection({ store }: { store: PublicSettings['store'] }) {
             { icon: Clock, label: 'Open', value: store.supportHours },
             { icon: Phone, label: 'Phone', value: store.phone },
           ].map((f) => (
-            <div key={f.label} className="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-4">
-              <f.icon aria-hidden className="mt-0.5 h-5 w-5 text-accent" strokeWidth={1.5} />
-              <div>
-                <dt className="text-[0.8rem] text-muted">{f.label}</dt>
-                <dd className="mt-0.5 leading-relaxed">{f.value}</dd>
-              </div>
+            <div key={f.label} className="relative pl-9">
+              <dt className="text-[0.8rem] text-muted">
+                <f.icon aria-hidden className="absolute left-0 top-0.5 h-5 w-5 text-accent" strokeWidth={1.5} />
+                {f.label}
+              </dt>
+              <dd className="mt-0.5 leading-relaxed">{f.value}</dd>
             </div>
           ))}
         </dl>

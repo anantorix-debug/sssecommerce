@@ -10,6 +10,9 @@ interface Summary { chats: number; questions: number; toAnswer: number; answers:
 interface Exchange { id: string; sessionId: string; question: string; answer: string; source: 'AI' | 'GUIDED' | 'TAUGHT'; unanswered: boolean; reviewedAt: string | null; taughtAnswerId: string | null; createdAt: string }
 interface Paged<T> { total: number; pageCount: number; items: T[] }
 interface ChatRow { id: string; lastAt: string; questions: number; lastQuestion: string; toAnswer: number }
+/** Chat text as shoppers read it: no ** marks, and links by their words. */
+const plain = (t: string) => t.replace(/\*\*(.+?)\*\*/g, '$1').replace(/\[([^\]]+)\]\((?:\/|https?:)[^)]*\)/g, '$1');
+
 interface Chat { id: string; createdAt: string; exchanges: Exchange[] }
 interface Answer { id: string; question: string; phrases: string[]; answer: string; active: boolean; updatedByEmail: string; updatedAt: string; _count: { exchanges: number } }
 /** What the teaching form starts with: a new answer, one written for a shopper's question, or an existing one. */
@@ -43,7 +46,7 @@ export default function ChatsPage() {
   const closeDraft = useCallback(() => setDraft(null), []);
   const teach = (e: Exchange) => {
     setChat(null);
-    setDraft({ exchangeId: e.id, question: e.question.slice(0, 300), phrases: [], answer: e.unanswered ? '' : e.answer.slice(0, 1500), active: true, asked: e.question, replied: e.answer });
+    setDraft({ exchangeId: e.id, question: e.question.replace(/[^.?!\n]*\[[a-z ]+ hidden\][.?!]?/gi, '').trim().slice(0, 300) || e.question.slice(0, 300), phrases: [], answer: e.unanswered ? '' : e.answer.slice(0, 1500), active: true, asked: e.question, replied: plain(e.answer) });
   };
   const s = summary.data;
 
@@ -89,7 +92,7 @@ function ToAnswer({ onTeach, onOpen, onChanged }: { onTeach: (e: Exchange) => vo
           <div className="grid gap-3 md:grid-cols-[1fr_auto]">
             <div className="grid min-w-0 gap-1">
               <p className="break-words text-[0.95rem] font-semibold">{e.question}</p>
-              <p className="line-clamp-2 text-[0.82rem] text-muted">Chat replied: {e.answer}</p>
+              <p className="line-clamp-2 text-[0.82rem] text-muted">Chat replied: {plain(e.answer)}</p>
               <p className="text-[0.74rem] text-muted">{dateTime(e.createdAt)}</p>
             </div>
             <div className="flex flex-wrap items-start gap-2">
@@ -195,7 +198,7 @@ function ChatModal({ id, onClose, onTeach, onChanged }: { id: string | null; onC
             <div key={e.id} className="grid gap-2">
               <p className="max-w-[85%] justify-self-end whitespace-pre-wrap break-words rounded-2xl rounded-br-sm bg-accent px-4 py-2.5 text-[0.88rem] text-white">{e.question}</p>
               <div className={clsx('max-w-[85%] justify-self-start rounded-2xl rounded-bl-sm px-4 py-2.5', e.unanswered && !e.reviewedAt ? 'bg-warning/10' : 'bg-canvas')}>
-                <p className="whitespace-pre-wrap break-words text-[0.88rem]">{e.answer}</p>
+                <p className="whitespace-pre-wrap break-words text-[0.88rem]">{plain(e.answer)}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2 text-[0.74rem] text-muted">
                 <Badge tone={SOURCE[e.source].tone}>{SOURCE[e.source].label}</Badge>
@@ -225,7 +228,7 @@ function Answers({ onEdit, onChanged }: { onEdit: (a: Answer) => void; onChanged
             key: 'q', label: 'Question and answer', className: 'max-w-xl', render: (a) => (
               <div className="grid gap-0.5">
                 <button onClick={() => onEdit(a)} className="text-left font-medium hover:text-accent">{a.question}</button>
-                <span className="line-clamp-2 text-[0.8rem] text-muted">{a.answer}</span>
+                <span className="line-clamp-2 text-[0.8rem] text-muted">{plain(a.answer)}</span>
               </div>
             ),
           },

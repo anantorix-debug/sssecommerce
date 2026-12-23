@@ -36,7 +36,7 @@ export default function ComparePage() {
   if (items.length === 0) {
     return (
       <div className="container-x">
-        <EmptyState icon={<GitCompareArrows className="h-6 w-6" strokeWidth={1.4} />} title="Nothing to compare yet" body="Use the compare button on up to three pieces to see them side by side." action={<ButtonLink href="/shop">Shop all furniture</ButtonLink>} />
+        <EmptyState as="h1" icon={<GitCompareArrows className="h-6 w-6" strokeWidth={1.4} />} title="Nothing to compare yet" body="Use the compare button on up to three pieces to see them side by side." action={<ButtonLink href="/shop">Shop all furniture</ButtonLink>} />
       </div>
     );
   }

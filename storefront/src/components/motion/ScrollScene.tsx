@@ -1,11 +1,21 @@
 'use client';
 
-import { useGSAP } from '@gsap/react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { type ComponentPropsWithoutRef, type ElementType, useRef } from 'react';
+import { type ComponentPropsWithoutRef, type ElementType, useEffect, useRef } from 'react';
 
-gsap.registerPlugin(useGSAP, ScrollTrigger);
+/** GSAP arrives once the page is idle, so it never competes with the first paint or first tap. */
+const whenIdle = (run: () => void) => {
+  if (!('requestIdleCallback' in window)) {
+    const t = setTimeout(run, 600);
+    return () => clearTimeout(t);
+  }
+  const id = requestIdleCallback(run, { timeout: 2500 });
+  return () => cancelIdleCallback(id);
+};
+const loadGsap = async () => {
+  const [{ gsap }, { ScrollTrigger }] = await Promise.all([import('gsap'), import('gsap/ScrollTrigger')]);
+  gsap.registerPlugin(ScrollTrigger);
+  return { gsap, ScrollTrigger };
+};
 
 /**
  * The storefront's one scroll-motion layer. Wrap a section in it and mark what moves:
@@ -26,10 +36,14 @@ export function ScrollScene<T extends ElementType = 'section'>({
   const Tag = (as ?? 'section') as ElementType;
   const scope = useRef<HTMLElement>(null);
 
-  useGSAP(
-    () => {
-      const root = scope.current;
-      if (!root) return;
+  useEffect(() => {
+    const root = scope.current;
+    if (!root || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let undo: (() => void) | undefined;
+    let gone = false;
+    const start = async () => {
+      const { gsap, ScrollTrigger } = await loadGsap();
+      if (gone) return;
       const mm = gsap.matchMedia();
 
       // Scrubbed effects: pointer devices with motion allowed.
@@ -45,7 +59,7 @@ export function ScrollScene<T extends ElementType = 'section'>({
 
       // One-time reveals: any device with motion allowed.
       mm.add('(prefers-reduced-motion: no-preference)', () => {
-        const tiles = gsap.utils.toArray<HTMLElement>('[data-clip]', root);
+        const tiles = gsap.utils.toArray<HTMLElement>('[data-clip]', root).filter((el) => el.getBoundingClientRect().top > innerHeight); // never hide what is already on screen
         if (!tiles.length) return;
         gsap.set(tiles, { clipPath: 'inset(10% 8% 10% 8% round 1.25rem)', autoAlpha: 0 });
         ScrollTrigger.batch(tiles, {
@@ -61,10 +75,15 @@ export function ScrollScene<T extends ElementType = 'section'>({
         });
       });
 
-      return () => mm.revert();
-    },
-    { scope },
-  );
+      undo = () => mm.revert();
+    };
+    const cancel = whenIdle(() => void start().catch(() => undefined)); // without it the page simply stays still
+    return () => {
+      gone = true;
+      cancel();
+      undo?.();
+    };
+  }, [pin]);
 
   return <Tag ref={scope} {...rest} />;
 }
