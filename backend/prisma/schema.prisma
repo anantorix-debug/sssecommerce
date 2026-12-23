@@ -1085,3 +1085,56 @@ model MediaImportItem {
   @@index([status, nextAttemptAt])
   @@index([contentHash])
 }
+
+// ── Shop chat: saved for staff to read and learn from; deleted after 90 days (jobs.service.ts) ──
+
+enum ChatSource {
+  AI
+  GUIDED
+  TAUGHT
+}
+
+/// One visitor conversation. Holds no name, account, email or IP address.
+model ChatSession {
+  id        String         @id @default(uuid())
+  createdAt DateTime       @default(now())
+  lastAt    DateTime       @default(now())
+  exchanges ChatExchange[]
+
+  @@index([lastAt])
+}
+
+/// One question and the answer the shopper got. Phone numbers, emails and card numbers are masked before saving.
+model ChatExchange {
+  id             String      @id @default(uuid())
+  sessionId      String
+  session        ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  question       String
+  answer         String
+  source         ChatSource
+  unanswered     Boolean     @default(false)
+  // Staff taught an answer or dismissed it.
+  reviewedAt     DateTime?
+  taughtAnswerId String?
+  taughtAnswer   ChatAnswer? @relation(fields: [taughtAnswerId], references: [id], onDelete: SetNull)
+  createdAt      DateTime    @default(now())
+
+  @@index([sessionId, createdAt])
+  @@index([unanswered, reviewedAt, createdAt])
+}
+
+/// An answer staff taught the chat. Kept until someone removes it.
+model ChatAnswer {
+  id             String         @id @default(uuid())
+  question       String
+  // Other ways shoppers ask the same thing.
+  phrases        String[]
+  answer         String
+  active         Boolean        @default(true)
+  updatedByEmail String
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  exchanges      ChatExchange[]
+
+  @@index([active, updatedAt])
+}

@@ -10,6 +10,7 @@ const MAX_TURNS = 12;
 
 /** Streams one AI answer. Returns null when the assistant can't answer, so the caller can offer guided help instead. */
 export async function askAssistant(
+  chatId: string,
   history: Turn[],
   signal: AbortSignal,
   on: { onText: (full: string) => void; onStatus: (s: string) => void },
@@ -22,7 +23,7 @@ export async function askAssistant(
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
-      body: JSON.stringify({ messages: turns.map(({ role, text }) => ({ role, text: text.slice(0, 6000) })) }),
+      body: JSON.stringify({ chatId, messages: turns.map(({ role, text }) => ({ role, text: text.slice(0, 6000) })) }),
       signal,
     });
     if (!res.ok || !res.body) return null;

@@ -1,16 +1,16 @@
 'use client';
 
-import { ArrowUp, Mic, Package, Phone, RotateCcw, ShieldCheck, Sofa, Square, Truck, X } from 'lucide-react';
+import { ArrowUp, Mic, Package, Phone, RotateCcw, ShieldCheck, Sofa, Square, Truck, UserRound, X } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { inr } from '@/lib/format';
 import type { ProductCard } from '@/lib/types';
-import { useSettings } from '../providers';
+import { useSession, useSettings } from '../providers';
 import { Img } from '../ui/Img';
 import { Logo } from '../ui/misc';
 import { askAssistant } from './assistant';
 import { ChatText } from './ChatText';
-import { type GuideReply, guide, STARTERS } from './guide';
+import { type GuideReply, guide, reportGuided, STARTERS } from './guide';
 import { Mascot, type Mood } from './Mascot';
 import { useDictation, VOICE_LANGS } from './useDictation';
 
@@ -26,6 +26,7 @@ interface Message {
 // Same order as STARTERS.
 const STARTER_ICONS = [Sofa, Truck, Package, ShieldCheck, Phone];
 const STORE_KEY = 'sss-chat';
+const ID_KEY = 'sss-chat-id';
 const newId = () => Math.random().toString(36).slice(2);
 
 function load(): Message[] {
@@ -37,9 +38,30 @@ function load(): Message[] {
   }
 }
 
-export function ChatPanel({ onClose }: { onClose: () => void }) {
+/** A random id for this conversation, so staff can read its messages together. It says nothing about the shopper. */
+function chatId(fresh = false): string {
+  const make = () => {
+    const b = crypto.getRandomValues(new Uint8Array(16));
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    return [...b].map((x, i) => ([4, 6, 8, 10].includes(i) ? '-' : '') + x.toString(16).padStart(2, '0')).join('');
+  };
+  try {
+    const saved = fresh ? null : sessionStorage.getItem(ID_KEY);
+    if (saved) return saved;
+    const id = make();
+    sessionStorage.setItem(ID_KEY, id);
+    return id;
+  } catch {
+    return make();
+  }
+}
+
+export function ChatPanel({ onClose, closing, raised }: { onClose: () => void; closing: boolean; raised: boolean }) {
   const settings = useSettings();
+  const { user } = useSession();
   const [messages, setMessages] = useState<Message[]>(load);
+  const session = useRef('');
   const [input, setInput] = useState('');
   const [status, setStatus] = useState<string | null>(null);
   const busy = status !== null;
@@ -85,6 +107,7 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
       cancelVoice();
       const controller = new AbortController();
       abort.current = controller;
+      const id = (session.current ||= chatId());
       const answerId = newId();
       const history = [...messages, { id: newId(), role: 'user' as const, text }];
       const show = (patch: Partial<Message>) =>
@@ -96,6 +119,7 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
       const showGuide = (r: GuideReply, intro = '') => {
         show({ text: intro + r.text, products: r.products, guided: true });
         setFeeling(r.sorry ? 'sorry' : 'happy');
+        reportGuided(id, text, r);
       };
 
       setMessages(history);
@@ -106,7 +130,7 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
         // Fixed buttons, and a pincode we asked for ourselves, never need AI.
         const simple = STARTERS.some((s) => s.label === text) || (/^\d{6}$/.test(text) && (!last || last.guided));
         if (settings.chatAi && !simple) {
-          const result = await askAssistant(history, controller.signal, {
+          const result = await askAssistant(id, history, controller.signal, {
             onText: (t) => {
               setStatus('');
               show({ text: t });
@@ -118,9 +142,9 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
             setFeeling('happy');
             return show(result);
           }
-          showGuide(await guide(text, settings, controller.signal), 'Our assistant is busy, so here is some quick help. ');
+          showGuide(await guide(id, text, settings, controller.signal), 'Our assistant is busy, so here is some quick help. ');
         } else {
-          showGuide(await guide(text, settings, controller.signal));
+          showGuide(await guide(id, text, settings, controller.signal));
         }
       } catch {
         if (controller.signal.aborted) return;
@@ -139,6 +163,7 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
     abort.current = null;
     setStatus(null);
     setMessages([]);
+    session.current = chatId(true);
     field.current?.focus();
   };
   // On phones the window covers the page, so following a link closes it.
@@ -152,37 +177,43 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
       role="dialog"
       aria-label={`Chat with ${settings.store.name}`}
       tabIndex={-1}
+      data-closing={closing || undefined}
       onKeyDown={(e) => e.key === 'Escape' && onClose()}
-      className="fixed inset-x-0 bottom-0 z-[65] flex h-[88svh] flex-col chat-surface overflow-hidden rounded-t-[1.75rem] shadow-[0_28px_80px_-14px_rgb(90_12_20/0.5)] outline-none animate-[sheet-in-bottom_.38s_var(--ease-out-soft)] motion-reduce:animate-none sm:inset-x-auto sm:bottom-6 sm:right-6 sm:h-[min(44.5rem,calc(100svh-3rem))] sm:w-[25.5rem] sm:rounded-[1.75rem] sm:animate-[toast-in_.35s_var(--ease-out-soft)]"
+      className={`fixed inset-x-0 bottom-0 z-[65] h-[88svh] ios-panel overflow-hidden rounded-t-[2.25rem] outline-none sm:inset-x-auto sm:bottom-[var(--chat-bottom)] sm:right-4 sm:h-[min(44.5rem,calc(100svh-var(--chat-bottom)-1rem))] sm:w-[25.5rem] sm:rounded-[2.25rem] lg:right-6 ${
+        // On larger screens it sits just above the character, which stays in view.
+        raised ? '[--chat-bottom:10.75rem] lg:[--chat-bottom:12rem]' : '[--chat-bottom:5.75rem] lg:[--chat-bottom:7.5rem]'
+      }`}
     >
-      <header className={`relative flex items-center border-b border-accent/10 bg-white/75 pl-4 pr-2 ${empty ? 'h-[5.5rem]' : 'h-[4.75rem]'}`}>
+    {/* One scroller: messages slide under the glass bars at the top and bottom. */}
+    <div ref={list} className="flex h-full flex-col overflow-y-auto overscroll-contain [scrollbar-width:none]">
+      <header className={`ios-bar sticky top-0 z-10 flex shrink-0 items-center gap-2 px-4 ${empty ? 'h-[5.5rem]' : 'h-[4.75rem]'}`}>
         {!empty && (
           <span className="jelly h-[3.25rem] w-[3.25rem] shrink-0">
             <Mascot mood={mood} />
           </span>
         )}
         <h2 className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
-          <Logo alt={settings.store.name} className={empty ? 'h-[4.4rem] max-w-none' : 'h-[3.6rem] max-w-none max-[359px]:h-10'} />
+          <Logo alt={settings.store.name} className={empty ? 'h-[4.4rem] max-w-none' : 'h-[3.6rem] max-w-none max-sm:h-[3rem] max-[359px]:h-9'} />
         </h2>
         {!empty && (
-          <button onClick={restart} className="ml-auto grid h-11 w-11 place-items-center rounded-full text-ink-soft transition-colors hover:bg-accent-soft hover:text-accent" aria-label="Start a new chat">
+          <button onClick={restart} className="ios-tile ml-auto grid h-10 w-10 place-items-center rounded-full hover:text-accent" aria-label="Start a new chat">
             <RotateCcw className="h-[18px] w-[18px]" strokeWidth={1.7} />
           </button>
         )}
-        <button onClick={onClose} className={`${empty ? 'ml-auto ' : ''}grid h-11 w-11 place-items-center rounded-full text-ink-soft transition-colors hover:bg-accent-soft hover:text-accent`} aria-label="Close chat">
+        <button onClick={onClose} className={`${empty ? 'ml-auto ' : ''}ios-tile grid h-10 w-10 place-items-center rounded-full hover:text-accent`} aria-label="Close chat">
           <X className="h-5 w-5" strokeWidth={1.7} />
         </button>
       </header>
 
-      <div ref={list} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4">
+      <div className="grid flex-1 content-start px-4 py-4">
         {empty && (
-          <div className="grid min-h-full content-center justify-items-center gap-4">
-            <span className="jelly h-28 w-28">
+          <div className="grid justify-items-center gap-4 self-center">
+            <span className="jelly h-28 w-28 sm:[@media(max-height:780px)]:hidden">
               <Mascot mood={mood} />
             </span>
             <div className="grid gap-1.5 text-center">
               <p className="font-[family-name:var(--font-display)] text-[1.65rem] leading-tight">Vanakkam!</p>
-              <p className="mx-auto max-w-[19rem] text-[0.93rem] leading-relaxed text-ink-soft">
+              <p className="mx-auto max-w-[19rem] text-[0.93rem] leading-relaxed">
                 {settings.chatAi ? 'I’m the shop’s AI assistant. Ask me in English, தமிழ் or any language you like.' : 'Type what you’re looking for, or pick a question.'}
               </p>
             </div>
@@ -193,9 +224,9 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
                   <button
                     key={st.label}
                     onClick={() => send(st.label)}
-                    className="group flex min-h-14 items-center gap-2.5 rounded-2xl border border-white bg-white/80 px-3 py-2 text-left text-[0.87rem] font-medium leading-tight shadow-[0_6px_18px_-10px_rgb(142_16_18/0.4)] transition-[background-color,color,translate] duration-300 last:odd:col-span-2 last:odd:justify-center hover:-translate-y-0.5 hover:bg-accent hover:text-white"
+                    className="group flex min-h-14 items-center gap-2.5 ios-tile rounded-[1.35rem] px-3 py-2 text-left text-[0.87rem] font-medium leading-tight last:odd:col-span-2 last:odd:justify-center"
                   >
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent-soft text-accent transition-colors group-hover:bg-white/20 group-hover:text-white">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-b from-[#C22A3C] to-accent text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.45),0_4px_10px_-4px_rgb(142_16_18/0.6)]">
                       <Icon className="h-[18px] w-[18px]" strokeWidth={1.7} />
                     </span>
                     {st.label}
@@ -208,20 +239,30 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
         <div className="grid gap-4" role="log" aria-live="polite" aria-busy={busy}>
           {messages.map((m) =>
             m.role === 'user' ? (
-              <p key={m.id} className="ml-10 justify-self-end whitespace-pre-wrap break-words rounded-3xl rounded-br-md bg-gradient-to-br from-[#B3202F] to-accent-strong px-4 py-2.5 text-[0.93rem] text-white shadow-[0_8px_20px_-10px_rgb(142_16_18/0.7)]">
+              <div key={m.id} className="ml-6 flex items-end justify-end gap-2">
+              <p className="min-w-0 whitespace-pre-wrap break-words rounded-3xl rounded-br-md bg-gradient-to-br from-[#B3202F] to-accent-strong px-4 py-2.5 text-[0.93rem] text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_8px_20px_-10px_rgb(142_16_18/0.7)]">
                 {m.text}
               </p>
+              <span aria-hidden className="grid h-8 w-8 shrink-0 select-none place-items-center rounded-full bg-gradient-to-b from-[#F3DDB4] to-brass-soft text-[0.85rem] font-semibold text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.8),0_4px_10px_-4px_rgb(70_12_18/0.5)]">
+                {firstLetter(user?.name || user?.email) ?? <UserRound className="h-4 w-4" strokeWidth={2} />}
+              </span>
+              </div>
             ) : (
               <div key={m.id} className="grid min-w-0 gap-2.5">
-                <Bubble>
-                  <ChatText text={m.text} onNavigate={onNavigate} />
-                </Bubble>
+                <div className="flex items-end gap-2">
+                  <span aria-hidden className="h-8 w-8 shrink-0 rounded-full shadow-[0_4px_10px_-4px_rgb(70_12_18/0.5)]">
+                    <Mascot mood="idle" still />
+                  </span>
+                  <Bubble>
+                    <ChatText text={m.text} onNavigate={onNavigate} />
+                  </Bubble>
+                </div>
                 {m.products?.map((p) => <ProductRow key={p.id} product={p} onNavigate={onNavigate} />)}
               </div>
             ),
           )}
           {status && (
-            <p className="flex items-center gap-2 justify-self-start rounded-3xl rounded-bl-md bg-white/85 px-4 py-2.5 text-[0.85rem] text-ink-soft">
+            <p className="ml-10 flex items-center gap-2 justify-self-start rounded-3xl rounded-bl-md ios-bubble px-4 py-2.5 text-[0.85rem]">
               <span aria-hidden className="flex gap-1">
                 {[0, 1, 2].map((i) => (
                   <span key={i} className="h-1.5 w-1.5 animate-bounce rounded-full bg-accent motion-reduce:animate-none" style={{ animationDelay: `${i * 0.14}s` }} />
@@ -238,14 +279,14 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
           e.preventDefault();
           void send(input);
         }}
-        className="border-t border-accent/10 bg-white/75 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+        className="ios-bar sticky bottom-0 z-10 shrink-0 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
       >
         {voice.supported && (voice.listening || voice.error || empty) && (
           <div className="mb-2.5 flex min-h-9 items-center justify-between gap-3 px-1">
-            <p role="status" className="text-[0.84rem] text-ink-soft">
+            <p role="status" className="text-[0.84rem]">
               {voice.error ?? (!voice.listening ? 'Voice typing' : voice.lang === 'ta-IN' ? 'கேட்கிறேன்… பேசுங்கள்' : 'Listening… speak now')}
             </p>
-            <div role="group" aria-label="Voice language" className="flex shrink-0 rounded-full border border-line-strong bg-white p-0.5">
+            <div role="group" aria-label="Voice language" className="flex shrink-0 rounded-full bg-ink/10 p-[3px]">
               {VOICE_LANGS.map((l) => (
                 <button
                   key={l.code}
@@ -253,7 +294,7 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
                   lang={l.code}
                   aria-pressed={voice.lang === l.code}
                   onClick={() => voice.setLang(l.code)}
-                  className={`min-h-8 rounded-full px-3 text-[0.8rem] font-medium ${voice.lang === l.code ? 'bg-accent text-white' : 'text-ink-soft hover:text-ink'}`}
+                  className={`min-h-8 rounded-full px-3.5 text-[0.8rem] font-medium transition-[background-color,box-shadow] duration-300 ${voice.lang === l.code ? 'bg-white text-accent shadow-[0_2px_6px_rgb(0_0_0/0.18)]' : 'text-ink'}`}
                 >
                   {l.label}
                 </button>
@@ -261,7 +302,7 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
             </div>
           </div>
         )}
-        <div className="flex items-end gap-1.5 rounded-[1.75rem] border border-line-strong bg-white p-1.5 pl-4 transition-shadow focus-within:border-accent focus-within:shadow-[0_0_0_4px_rgb(142_16_18/0.1)]">
+        <div className="flex items-end gap-1.5 ios-field rounded-[1.75rem] p-1.5 pl-4">
           <textarea
             ref={field}
             value={input}
@@ -279,7 +320,7 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
             maxLength={600}
             placeholder={settings.chatAi ? 'Ask about furniture or delivery' : 'Try “teak bed” or your pincode'}
             aria-label="Your message"
-            className="field-sizing-content max-h-28 min-h-10 min-w-0 flex-1 resize-none bg-transparent py-2 text-base outline-none placeholder:text-muted"
+            className="field-sizing-content max-h-28 min-h-10 min-w-0 flex-1 resize-none bg-transparent py-2 text-base outline-none placeholder:text-ink-soft"
           />
           {voice.supported && (
             <button
@@ -292,7 +333,7 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
               }}
               aria-pressed={voice.listening}
               aria-label={voice.listening ? 'Stop listening' : `Speak in ${VOICE_LANGS.find((l) => l.code === voice.lang)!.name}`}
-              className={`grid h-10 w-10 shrink-0 place-items-center rounded-full transition-colors disabled:text-muted ${voice.listening ? 'bg-accent-soft text-accent' : 'text-ink-soft hover:bg-paper-2 hover:text-ink'}`}
+              className={`grid h-10 w-10 shrink-0 place-items-center rounded-full transition-colors disabled:text-muted ${voice.listening ? 'bg-accent-soft text-accent' : 'hover:bg-ink/10'}`}
             >
               {voice.listening ? <Square className="h-4 w-4 animate-pulse fill-current motion-reduce:animate-none" /> : <Mic className="h-5 w-5" strokeWidth={1.7} />}
             </button>
@@ -301,24 +342,36 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
             type="submit"
             disabled={busy || !input.trim()}
             aria-label="Send"
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent text-white transition-colors hover:bg-accent-strong disabled:bg-line-strong"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-b from-[#C22A3C] to-accent text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.4)] transition-[scale,opacity] active:scale-90 disabled:from-ink/35 disabled:to-ink/35"
           >
             <ArrowUp className="h-5 w-5" strokeWidth={2} />
           </button>
         </div>
-        <p className="mt-2 px-2 text-center text-[0.72rem] text-ink-soft">{settings.chatAi && 'AI can make mistakes, so check key details before you order. '}Please don’t share card, OTP or password details here.</p>
+        <p className="mt-2 px-2 text-center text-[0.72rem] leading-snug">
+          {settings.chatAi && 'AI can make mistakes, so check key details before you order. '}
+          Chats are saved for up to 90 days to improve our help. Please don’t share card, OTP or password details. <Link href="/policies/privacy" onClick={onNavigate} className="underline underline-offset-2">Privacy</Link>
+        </p>
       </form>
+    </div>
     </div>
   );
 }
 
+/** The first letter of a name, whole even in Tamil, where a letter can be several characters. */
+function firstLetter(name?: string | null) {
+  const n = name?.trim();
+  if (!n) return null;
+  const first = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter().segment(n)[Symbol.iterator]().next().value?.segment : [...n][0];
+  return (first ?? n[0]).toUpperCase();
+}
+
 function Bubble({ children }: { children: React.ReactNode }) {
-  return <div className="mr-8 min-w-0 justify-self-start break-words rounded-3xl rounded-bl-md bg-white px-4 py-3 text-[0.93rem] leading-relaxed shadow-[0_6px_18px_-12px_rgb(90_12_20/0.45)]">{children}</div>;
+  return <div className="mr-6 min-w-0 break-words rounded-3xl rounded-bl-md ios-bubble px-4 py-3 text-[0.93rem] leading-relaxed">{children}</div>;
 }
 
 function ProductRow({ product: p, onNavigate }: { product: ProductCard; onNavigate: () => void }) {
   return (
-    <Link href={`/products/${p.slug}`} onClick={onNavigate} className="group mr-8 flex items-center gap-3 overflow-hidden rounded-2xl border border-white bg-white pr-4 shadow-[0_6px_18px_-12px_rgb(90_12_20/0.45)] transition-colors hover:border-accent">
+    <Link href={`/products/${p.slug}`} onClick={onNavigate} className="group ml-10 mr-6 flex items-center gap-3 overflow-hidden rounded-[1.35rem] ios-bubble pr-4 transition-[scale] duration-300 active:scale-[0.98]">
       <span className="relative h-20 w-20 shrink-0 overflow-hidden bg-paper-2">
         <Img image={p.image} alt="" sizes="80px" className="object-cover transition-[scale] duration-500 group-hover:scale-105" />
       </span>

@@ -41,7 +41,7 @@ const schema = z.object({
   GOOGLE_REDIRECT_URI: z.string().default(''),
   // Shop assistant (Claude). Without a key the storefront shows the guided chat only.
   ANTHROPIC_API_KEY: z.string().default(''),
-  CHAT_MODEL: z.string().default('claude-opus-5-6'),
+  CHAT_MODEL: z.string().default('claude-haiku-5-5'),
   REVALIDATE_URL: z.string().default(''),
   INTERNAL_SECRET: z.string().min(16, 'INTERNAL_SECRET must be at least 16 characters.'),
   STAFF_2FA_REQUIRED: bool(true),

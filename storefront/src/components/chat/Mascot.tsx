@@ -10,11 +10,11 @@ const INK = '#2B1712';
  * Blinks and breathes when idle; `mood` changes the eyes, brows and mouth. Movement is CSS (globals.css, "mascot-*")
  * and stops for people who prefer reduced motion. Decorative, so hidden from screen readers.
  */
-export function Mascot({ mood = 'idle', className }: { mood?: Mood; className?: string }) {
+export function Mascot({ mood = 'idle', still, className }: { mood?: Mood; still?: boolean; className?: string }) {
   const id = useId();
   const closed = mood === 'happy';
   return (
-    <svg viewBox="0 0 100 100" aria-hidden data-mood={mood} className={`mascot ${className ?? ''}`}>
+    <svg viewBox="0 0 100 100" aria-hidden data-mood={mood} className={`mascot ${still ? 'mascot-still ' : ''}${className ?? ''}`}>
       <defs>
         <clipPath id={`${id}c`}><circle cx="50" cy="50" r="50" /></clipPath>
         <radialGradient id={`${id}b`} cx="50%" cy="42%" r="58%">

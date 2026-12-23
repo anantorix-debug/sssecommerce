@@ -9,7 +9,10 @@ import { useSaved } from '../providers';
 import { Mascot } from './Mascot';
 
 // The window's code loads only when someone opens it.
-const ChatPanel = dynamic(() => import('./ChatPanel').then((m) => m.ChatPanel), { ssr: false });
+const loadPanel = () => import('./ChatPanel').then((m) => m.ChatPanel);
+const ChatPanel = dynamic(loadPanel, { ssr: false });
+/** Matches chat-close in globals.css. */
+const CLOSE_MS = 280;
 
 const HINTS = [
   { text: 'Need help choosing?', lang: 'en' },
@@ -21,15 +24,23 @@ const HINT_KEY = 'sss-chat-hint-closed';
 export function ChatLauncher() {
   const pathname = usePathname();
   const { compare } = useSaved();
-  const [open, setOpen] = useState(false);
+  const [phase, setPhase] = useState<'closed' | 'open' | 'closing'>('closed');
+  const open = phase === 'open';
   const [hover, setHover] = useState(false);
-  const { hint, dismiss } = useHint(open);
+  const { hint, dismiss } = useHint(phase !== 'closed');
   const button = useRef<HTMLButtonElement>(null);
   const show = () => {
     setHover(false);
-    setOpen(true);
+    setPhase('open');
   };
-  const close = useCallback(() => setOpen(false), []);
+  const close = useCallback(() => setPhase((p) => (p === 'open' ? 'closing' : p)), []);
+  // The window glides back into the character, then goes.
+  useEffect(() => {
+    if (phase !== 'closing') return;
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const t = setTimeout(() => setPhase('closed'), still ? 0 : CLOSE_MS);
+    return () => clearTimeout(t);
+  }, [phase]);
   // Closing puts keyboard users back on the button they came from.
   const wasOpen = useRef(false);
   useEffect(() => {
@@ -41,10 +52,14 @@ export function ChatLauncher() {
   // Stay clear of the product page's buy bar and the compare bar.
   const raised = pathname.startsWith('/products/') || compare.length > 0;
 
-  if (open) return <ChatPanel onClose={close} />;
   return (
+    <>
+    {phase !== 'closed' && <ChatPanel onClose={close} closing={phase === 'closing'} raised={raised} />}
     <div
-      onPointerEnter={() => setHover(true)}
+      onPointerEnter={() => {
+        setHover(true);
+        void loadPanel(); // so the first open is instant
+      }}
       onPointerLeave={() => setHover(false)}
       className={clsx(
         'pointer-events-none fixed right-4 z-[45] flex items-center gap-2 lg:right-6 lg:gap-3 [&>*]:pointer-events-auto',
@@ -52,28 +67,30 @@ export function ChatLauncher() {
       )}
     >
       {hint !== null && (
-        <div className="chat-hint flex items-center rounded-full bg-white py-1 pl-4 pr-1 text-[0.86rem] font-medium shadow-[0_12px_30px_-10px_rgb(90_12_20/0.45)]">
+        <div className="chat-hint flex items-center ios-hint rounded-full py-1 pl-4 pr-1 text-[0.86rem] font-medium">
           {/* The round button says the same thing to screen readers and the keyboard. */}
           <button onClick={show} tabIndex={-1} aria-hidden className="min-h-9">
             <span key={hint} lang={HINTS[hint].lang} className="block animate-[fade-in_.4s_ease] motion-reduce:animate-none">{HINTS[hint].text}</span>
           </button>
-          <button onClick={dismiss} aria-label="Hide chat message" className="ml-1 grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-accent-soft hover:text-accent">
+          <button onClick={dismiss} aria-label="Hide chat message" className="ml-1 grid h-9 w-9 place-items-center rounded-full hover:bg-ink/10">
             <X className="h-3.5 w-3.5" strokeWidth={2} />
           </button>
         </div>
       )}
       <button
         ref={button}
-        onClick={show}
+        onClick={open ? close : show}
         aria-haspopup="dialog"
+        aria-expanded={open}
         aria-label="Chat with us"
-        className="group h-16 w-16 shrink-0 rounded-full lg:h-[5.25rem] lg:w-[5.25rem]"
+        className={clsx('chat-launcher group h-16 w-16 shrink-0 rounded-full lg:h-[5.25rem] lg:w-[5.25rem]', open && 'max-sm:invisible')}
       >
         <span className="jelly block h-full w-full">
           <Mascot mood={hover ? 'happy' : 'idle'} />
         </span>
       </button>
     </div>
+    </>
   );
 }
 

@@ -16,6 +16,8 @@ import { CartService } from './cart/cart.service';
 import { PricingService } from './cart/pricing.service';
 import { CatalogService } from './catalog/catalog.service';
 import { StoreCatalogController } from './catalog/store-catalog.controller';
+import { AdminChatController } from './chat/admin-chat.controller';
+import { ChatLogService } from './chat/chat-log.service';
 import { ChatController } from './chat/chat.controller';
 import { ChatService } from './chat/chat.service';
 import { CheckoutController } from './checkout/checkout.controller';
@@ -82,6 +84,7 @@ export const SERVICES = [
   RevalidateService,
   JobsService,
   MediaImportsService,
+  ChatLogService,
   ChatService,
 ];
 
@@ -92,6 +95,7 @@ export const SERVICES = [
     StoreCatalogController,
     StoreContentController,
     ChatController,
+    AdminChatController,
     CustomerAuthController,
     AccountController,
     CartController,

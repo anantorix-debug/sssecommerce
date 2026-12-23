@@ -9,6 +9,7 @@ import { config } from '../config';
 import { LogisticsService } from '../delivery/logistics.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { ChatLogService } from './chat-log.service';
 
 type Card = ReturnType<typeof toProductCard>;
 
@@ -25,8 +26,8 @@ export type ChatEvent =
   | { type: 'done' }
   | { type: 'error' };
 
-const MODEL_ROUNDS = 5; // model calls per question, including its lookups
-const MAX_TOKENS = 4000; // answers are short; this also caps what one call can cost
+const MODEL_ROUNDS = 6; // model calls per question, including its lookups
+const MAX_TOKENS = 3000; // answers are short; this also caps what one call can cost
 const CONTEXT_TTL = 5 * 60_000;
 
 const rupees = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`;
@@ -47,31 +48,32 @@ export class ChatService {
     private readonly logistics: LogisticsService,
     private readonly settings: SettingsService,
     private readonly prisma: PrismaService,
+    private readonly log: ChatLogService,
   ) {}
 
   get enabled() {
     return this.client !== null;
   }
 
-  async reply(turns: ChatTurn[], emit: (e: ChatEvent) => void, signal: AbortSignal) {
+  async reply(chatId: string, turns: ChatTurn[], emit: (e: ChatEvent) => void, signal: AbortSignal) {
     if (!this.client) return emit({ type: 'error' });
     const seen = new Map<string, Card>();
     let answer = '';
+    const notes = { unanswered: false };
     try {
+      // Phone numbers, emails and card numbers a shopper types never reach the AI.
+      const messages = await Promise.all(turns.map(async (t) => ({ role: t.role, content: t.role === 'user' ? await this.log.mask(t.text) : t.text })));
       const runner = this.client.beta.messages.toolRunner(
         {
           model: config.CHAT_MODEL,
           max_tokens: MAX_TOKENS,
           max_iterations: MODEL_ROUNDS,
           output_config: { effort: 'low' },
-          // If a safety check wrongly declines a normal question, Anthropic answers it with another model.
-          betas: ['server-side-fallback-2026-07-01'],
-          fallbacks: 'default',
           system: [{ type: 'text', text: await this.instructions(), cache_control: { type: 'ephemeral' } }],
-          messages: turns.map((t) => ({ role: t.role, content: t.text })),
-          tools: this.tools(seen, emit),
+          messages,
+          tools: this.tools(seen, emit, notes),
           stream: true,
-          // Send the whole chat each time: threads can skip the fallback model, and keep the conversation on Anthropic's side.
+          // Send the whole chat each time instead of keeping the conversation on Anthropic's side.
           thread: false,
         },
         { signal },
@@ -95,12 +97,14 @@ export class ChatService {
         if (stop !== 'tool_use') break;
       }
       if (!answer.trim() || (stop !== 'end_turn' && stop !== 'max_tokens')) return emit({ type: 'error' });
+      await this.save(chatId, turns, answer, notes.unanswered);
       // Cards only for products the answer actually links to, and only ones a lookup really returned.
       const products = [...seen.values()].map((p) => ({ p, at: linkPosition(answer, p.slug) })).filter((x) => x.at >= 0).sort((a, b) => a.at - b.at).map((x) => x.p);
       if (products.length) emit({ type: 'products', products: products.slice(0, 6) });
       emit({ type: 'done' });
     } catch (err) {
-      if (signal.aborted) return; // the shopper closed the page
+      // The shopper closed the page: keep what they had already read.
+      if (signal.aborted) return void (answer.trim() && (await this.save(chatId, turns, answer, notes.unanswered)));
       if (err instanceof Anthropic.AuthenticationError) this.logger.error('Claude rejected ANTHROPIC_API_KEY; shoppers get the guided chat instead.');
       else if (err instanceof Anthropic.RateLimitError) this.logger.warn('Claude rate limit reached.');
       else if (err instanceof Anthropic.APIError) this.logger.error(`Claude API error ${err.status ?? ''}: ${err.message}`);
@@ -109,7 +113,14 @@ export class ChatService {
     }
   }
 
-  private tools(seen: Map<string, Card>, emit: (e: ChatEvent) => void) {
+  /** For staff to read. A failure here must never spoil the shopper's answer. */
+  private async save(chatId: string, turns: ChatTurn[], answer: string, unanswered: boolean) {
+    await this.log
+      .record(chatId, { question: turns[turns.length - 1].text, answer, source: 'AI', unanswered })
+      .catch((err: Error) => this.logger.error(`Could not save the chat: ${err.message}`));
+  }
+
+  private tools(seen: Map<string, Card>, emit: (e: ChatEvent) => void, notes: { unanswered: boolean }) {
     return [
       betaZodTool({
         name: 'search_products',
@@ -207,11 +218,28 @@ export class ChatService {
           return JSON.stringify(d.serviceable ? { ...d, deliveryFee: rupees(d.deliveryFee) } : d);
         },
       }),
+      betaZodTool({
+        name: 'note_unanswered',
+        description: 'Tells shop staff that you could not answer this question from your lookups, the taught answers or the pages, so they can teach you. Call it once, before you reply. Not for questions unrelated to the shop.',
+        inputSchema: z.object({}),
+        eager_input_streaming: true,
+        run: () => {
+          notes.unanswered = true;
+          return 'Noted. Now tell the shopper you are not sure and how to reach the shop.';
+        },
+      }),
     ];
   }
 
   /** Store facts and policies, refreshed every few minutes. Stable text, so Claude can cache it between questions. */
   private async instructions() {
+    const base = await this.shopFacts();
+    const taught = await this.log.taught();
+    if (!taught.length) return base;
+    return `${base}\n\nAnswers taught by shop staff. When a question means the same as one of these, answer with it, in the shopper's language; it overrides the pages above. Prices and stock still come from lookups.\n${taught.map((t) => `<taught question="${[t.question, ...t.phrases].join(' / ').replace(/"/g, "'")}">\n${t.answer}\n</taught>`).join('\n')}`;
+  }
+
+  private async shopFacts() {
     if (this.context && Date.now() - this.context.at < CONTEXT_TTL) return this.context.text;
     const [store, checkout, cod, methods, nav, pages] = await Promise.all([
       this.settings.get('store'),
@@ -233,7 +261,7 @@ export class ChatService {
 
 How to answer
 - Reply in the shopper's language and script (English, Tamil, Tamil in English letters, Hindi and so on). Be warm, plain and brief: usually one to four sentences, or a short list.
-- Product facts, prices, sizes and stock come only from your lookups in this conversation. If a lookup doesn't say, tell the shopper you don't know and offer the shop's phone number. Never guess or promise a discount, a delivery date or custom work.
+- Product facts, prices, sizes and stock come only from your lookups in this conversation. If a lookup doesn't say, call note_unanswered, then tell the shopper you don't know and offer the shop's phone number. Never guess or promise a discount, a delivery date or custom work.
 - A product whose note mentions the Salem shop is sold only at the showroom, not online: say so and give the phone number.
 - When you suggest products, pick at most four that fit and link each by name with the exact link from the lookup, like [Name](/products/example). The website shows a photo card for every product you link, so don't repeat every detail. Only use links from lookups, the pages below, /shop/<category slug>, /track, /cart and /contact.
 - Ask one short question when the need is unclear (room, size, budget), but show something useful first if you can.

@@ -14,6 +14,7 @@ export const PERMISSIONS = {
   'returns.manage': 'Approve, inspect and close returns',
   'refunds.approve': 'Approve and process refunds',
   'customers.read': 'View customer details',
+  'chat.manage': 'Read shop chats and teach the chatbot',
   'reviews.moderate': 'Approve, reject and reply to reviews',
   'coupons.manage': 'Create and edit coupons',
   'content.manage': 'Edit homepage, pages, menus and redirects',
@@ -65,7 +66,7 @@ export const SYSTEM_ROLES: { name: string; description: string; permissions: str
   {
     name: 'Customer support',
     description: 'Customers, orders and returns',
-    permissions: ['dashboard.view', 'catalog.read', 'orders.read', 'orders.cancel', 'returns.manage', 'customers.read', 'invoices.read'],
+    permissions: ['dashboard.view', 'catalog.read', 'orders.read', 'orders.cancel', 'returns.manage', 'customers.read', 'invoices.read', 'chat.manage'],
   },
   {
     name: 'Marketing',

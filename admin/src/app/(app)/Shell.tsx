@@ -3,7 +3,7 @@
 import clsx from 'clsx';
 import {
   BarChart3, Boxes, CalendarClock, ClipboardList, FileText, FolderTree, Gauge, Image as ImageIcon, ImageDown, KeyRound, LayoutTemplate, LogOut,
-  MapPin, Menu, MessageSquare, Package, Palette, Receipt, RotateCcw, ScrollText, Settings, Shapes, ShieldCheck, Sofa, Star, Tag, Truck, Users, Wallet, Warehouse, X,
+  MapPin, Menu, MessageSquare, MessagesSquare, Package, Palette, Receipt, RotateCcw, ScrollText, Settings, Shapes, ShieldCheck, Sofa, Star, Tag, Truck, Users, Wallet, Warehouse, X,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -57,6 +57,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
       { href: '/content/navigation', label: 'Footer menu', icon: FileText, perm: 'content.manage' },
       { href: '/content/redirects', label: 'Redirects', icon: FileText, perm: 'content.manage' },
       { href: '/content/messages', label: 'Messages', icon: MessageSquare, perm: 'customers.read' },
+      { href: '/chats', label: 'Shop chat', icon: MessagesSquare, perm: 'chat.manage' },
     ],
   },
   {

@@ -115,6 +115,7 @@ export class AdminSystemController {
         this.prisma.review.count({ where: { status: 'PENDING' } }),
         this.prisma.payment.count({ where: { method: 'COD', status: 'PENDING_COLLECTION', order: { status: 'DELIVERED' } } }),
         this.prisma.contactMessage.count({ where: { handled: false } }),
+        this.prisma.chatExchange.count({ where: { unanswered: true, reviewedAt: null } }),
         this.prisma.installationJob.count({ where: { status: 'SCHEDULED', scheduledOn: { lte: new Date(startOfDay.getTime() + 2 * 86_400_000) } } }),
       ]),
       // Low stock is judged on a variant's total across warehouses, matching the Inventory screen.
@@ -145,7 +146,7 @@ export class AdminSystemController {
       const row = series.find((s) => new Date(s.day).toISOString().slice(0, 10) === key);
       return { date: key, revenue: Number(row?.revenue ?? 0), orders: Number(row?.orders ?? 0) };
     });
-    const [codToConfirm, toProcess, toShip, outForDelivery, unscheduled, returnsToReview, returnsToInspect, refundsPending, reviewsPending, codUncollected, messages, installsSoon] = queues;
+    const [codToConfirm, toProcess, toShip, outForDelivery, unscheduled, returnsToReview, returnsToInspect, refundsPending, reviewsPending, codUncollected, messages, chatQuestions, installsSoon] = queues;
     return {
       today: { revenue: today._sum.grandTotal ?? 0, orders: today._count, aov: today._count ? Math.round((today._sum.grandTotal ?? 0) / today._count) : 0 },
       yesterday: { revenue: prev._sum.grandTotal ?? 0, orders: prev._count },
@@ -163,6 +164,7 @@ export class AdminSystemController {
         { key: 'lowStock', label: 'Low-stock variants', count: Number(lowStock[0]?.n ?? 0), href: '/inventory?low=1' },
         { key: 'reviewsPending', label: 'Reviews to moderate', count: reviewsPending, href: '/reviews' },
         { key: 'messages', label: 'Unanswered messages', count: messages, href: '/content/messages' },
+        { key: 'chatQuestions', label: 'Chat questions to answer', count: chatQuestions, href: '/chats' },
       ],
       series: days,
       topProducts: top.map((t) => ({ name: t.productName, units: Number(t.units), revenue: Number(t.revenue) })),

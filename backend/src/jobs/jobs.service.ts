@@ -3,6 +3,7 @@ import { Cron, CronExpression, Interval } from '@nestjs/schedule';
 import { existsSync } from 'node:fs';
 import { readdir, rm, stat, statfs } from 'node:fs/promises';
 import { join } from 'node:path';
+import { ChatLogService } from '../chat/chat-log.service';
 import { config } from '../config';
 import { RateLimitService } from '../common/rate-limit';
 import { SessionService } from '../auth/session.service';
@@ -29,6 +30,7 @@ export class JobsService {
     private readonly limits: RateLimitService,
     private readonly sessions: SessionService,
     private readonly mediaImports: MediaImportsService,
+    private readonly chats: ChatLogService,
   ) {}
 
   /** Prevents a slow run from overlapping the next one. */
@@ -139,6 +141,8 @@ export class JobsService {
     return this.once('nightly', async () => {
       const created = await this.scheduling.generate();
       if (created) this.logger.log(`Opened ${created} new delivery slots`);
+      const chats = await this.chats.purge();
+      if (chats) this.logger.log(`Deleted ${chats} shop chats past their keeping time`);
       await this.purgeTrash();
     });
   }

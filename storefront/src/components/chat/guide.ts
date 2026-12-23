@@ -7,6 +7,10 @@ export interface GuideReply {
   products?: ProductCard[];
   /** We couldn't help with this one. */
   sorry?: boolean;
+  /** Nothing matched: staff see this question in the admin and can teach an answer. */
+  unanswered?: boolean;
+  /** Written by staff; the server has already saved it. */
+  taught?: boolean;
 }
 
 /** Opening buttons. They are answered here, without AI. */
@@ -29,14 +33,17 @@ const TOPICS: { match: RegExp; reply: (s: PublicSettings) => string }[] = [
   { match: /^\s*(hi|hii+|hello|hey|vanakkam|namaste)\b[\s!.]*$/i, reply: () => 'Hello! Type a piece of furniture to search for, or your pincode to check delivery.' },
 ];
 
+// "What furniture do you have", "which products do you sell", "show all categories".
+const WHAT_WE_SELL = /\b(what|which)\b.*\b(furnitures?|products?|items?|things|categories|types?)\b.*\b(have|sell|make|available|there)\b|\bwhat (do|can) (you|u) (sell|have|make)\b|\b(all|show|list)\b.*\b(categories|products|furnitures?)\b/i;
+
 function contact(s: PublicSettings) {
   return `Call [${s.store.phone}](tel:${s.store.phone.replace(/[^\d+]/g, '')}) or email [${s.store.email}](mailto:${s.store.email}).\n${s.store.supportHours}\n\nShowroom: ${s.store.address}\n\nYou can also [send us a message](/contact).`;
 }
 
 const FILLER = /\b(i|i'm|am|we|need|want|looking|search|find|show|me|for|a|an|the|some|please|buy|to|do|you|have|any|is|are|there|with|my|in|of|can|get)\b/gi;
 
-/** Help without AI: button answers, a pincode check, common topics, then product search. */
-export async function guide(text: string, settings: PublicSettings, signal: AbortSignal): Promise<GuideReply> {
+/** Help without AI: button answers, a pincode check, answers staff taught, common topics, then product search. */
+export async function guide(chatId: string, text: string, settings: PublicSettings, signal: AbortSignal): Promise<GuideReply> {
   const starter = STARTERS.find((s) => s.label === text);
   if (starter) return { text: starter.reply(settings) };
 
@@ -44,6 +51,16 @@ export async function guide(text: string, settings: PublicSettings, signal: Abor
   if (pin) {
     const d = await call<Delivery>(`/store/pincodes/${pin}`, { signal });
     return { text: deliveryText(d, pin, settings), sorry: !d.serviceable };
+  }
+
+  // If this check fails, the usual help still works.
+  const taught = await call<{ answer: string | null }>('/store/chat/taught', { method: 'POST', json: { chatId, question: text }, signal }).catch(() => null);
+  if (taught?.answer) return { text: taught.answer, taught: true };
+  signal.throwIfAborted();
+
+  if (WHAT_WE_SELL.test(text)) {
+    const { categories } = await call<{ categories: { name: string; slug: string }[] }>('/store/navigation', { signal });
+    if (categories.length) return { text: `Here’s what we make and sell:\n${categories.slice(0, 12).map((c) => `- [${c.name}](/shop/${c.slug})`).join('\n')}\n\nOr [see everything in the shop](/shop).` };
   }
 
   const topic = TOPICS.find((t) => t.match.test(text));
@@ -56,7 +73,7 @@ export async function guide(text: string, settings: PublicSettings, signal: Abor
       return { text: `These are the closest matches for “${words}”. [See all results](/search?q=${encodeURIComponent(words)}).`, products: found.products.slice(0, 4) };
     }
   }
-  return { text: `I couldn’t find a match. Try a simple name like “sofa” or “wardrobe”, [browse the shop](/shop), or call us on ${settings.store.phone}.`, sorry: true };
+  return { text: `I couldn’t find a match. Try a simple name like “sofa” or “wardrobe”, [browse the shop](/shop), or call us on ${settings.store.phone}.`, sorry: true, unanswered: true };
 }
 
 function deliveryText(d: Delivery, pin: string, s: PublicSettings) {
@@ -67,4 +84,10 @@ function deliveryText(d: Delivery, pin: string, s: PublicSettings) {
   if (d.estimate) lines.push(`- Usual arrival: ${arrivalRange(d.estimate.from, d.estimate.to)}. Made-to-order pieces take longer.`);
   lines.push(`- Cash on delivery: ${d.codAvailable ? 'available' : 'not available'}`);
   return lines.join('\n');
+}
+
+/** Saves a guided answer for shop staff to read. Never holds up or breaks the chat. */
+export function reportGuided(chatId: string, question: string, r: GuideReply) {
+  if (r.taught) return;
+  void call('/store/chat/guided', { method: 'POST', json: { chatId, question, answer: r.text, unanswered: r.unanswered ?? false }, keepalive: true }).catch(() => undefined);
 }
