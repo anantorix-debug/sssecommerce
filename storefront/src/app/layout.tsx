@@ -44,7 +44,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         name: settings.store.name,
         legalName: settings.store.legalName,
         url: siteUrl,
-        logo: `${siteUrl}/brand/sss-furniture.png`,
+        logo: `${siteUrl}/brand/sss-furniture-medal.png`,
         email: settings.store.email,
         telephone: settings.store.phone,
         address: { '@type': 'PostalAddress', streetAddress: settings.store.address, addressCountry: 'IN' },

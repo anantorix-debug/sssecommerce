@@ -141,8 +141,8 @@ export function Header({ nav }: { nav: Navigation }) {
           </button>
 
           <Link href="/" className="logo-link relative shrink-0" aria-label={`${settings.store.name} home`}>
-            <Logo alt="" priority className="hdr-logo-colour h-9 lg:h-11" />
-            <Logo tone="white" alt="" priority className="hdr-logo-white absolute left-0 top-0 h-9 opacity-0 lg:h-11" />
+            <Logo alt="" priority className="hdr-logo-colour h-10 lg:h-[3.25rem]" />
+            <Logo tone="white" alt="" priority className="hdr-logo-white absolute left-0 top-0 h-10 opacity-0 lg:h-[3.25rem]" />
           </Link>
 
           {/* Wide search (desktop) */}

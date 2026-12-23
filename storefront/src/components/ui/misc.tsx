@@ -118,10 +118,11 @@ export function EmptyState({ title, body, action, icon }: { title: string; body?
 }
 
 /** The SSS Furniture lockup (cut from the brand letterhead): maroon for light backgrounds, white for dark. */
+// Images are cached for a year by file name, so new logo artwork needs a new file name.
 export function Logo({ tone = 'colour', alt = 'SSS Furniture', priority, className }: { tone?: 'colour' | 'white'; alt?: string; priority?: boolean; className?: string }) {
   return (
     <Image
-      src={tone === 'white' ? '/brand/sss-furniture-white.png' : '/brand/sss-furniture.png'}
+      src={tone === 'white' ? '/brand/sss-furniture-medal-light.png' : '/brand/sss-furniture-medal.png'}
       alt={alt}
       width={1200}
       height={421}
