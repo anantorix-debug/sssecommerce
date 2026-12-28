@@ -535,3 +535,7 @@ body:has(#home-newsletter) .footer-newsletter { display: none; }
 [data-tilt] .tilt-glare { position: absolute; inset: 0; pointer-events: none; border-radius: inherit; opacity: 0; transition: opacity 0.3s; background: radial-gradient(circle at var(--glare-x, 50%) var(--glare-y, 50%), rgb(255 255 255 / 0.28), transparent 55%); mix-blend-mode: soft-light; z-index: 2; }
 [data-tilt][data-tilting] .tilt-glare { opacity: 1; }
 @media (prefers-reduced-motion: reduce), (hover: none) { [data-tilt] { transform: none !important; } [data-tilt] .tilt-glare { display: none; } }
+
+/* Promise cards: the corner number is an outline that fills with colour on hover. */
+.promise-card .promise-num { color: transparent; -webkit-text-stroke: 1.5px rgb(20 17 14 / 0.09); transition: color 0.6s, -webkit-text-stroke-color 0.6s, transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.promise-card:hover .promise-num { color: rgb(214 170 110 / 0.16); -webkit-text-stroke-color: rgb(214 170 110 / 0.45); transform: translate(-6px, 6px); }

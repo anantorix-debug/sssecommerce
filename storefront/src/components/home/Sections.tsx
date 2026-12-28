@@ -117,18 +117,34 @@ export function MaterialsSection({ data }: { data: { eyebrow?: string; title: st
 const ICONS = { calendar: CalendarDays, wrench: Wrench, rotate: RotateCcw, shield: ShieldCheck };
 
 export function PromiseStrip({ data }: { data: { items: { title: string; body: string; icon: keyof typeof ICONS }[] } }) {
+  if (!data.items?.length) return null;
   return (
-    <section className="border-y border-line bg-surface">
-      <div className="container-x grid grid-cols-2 gap-x-4 gap-y-7 py-8 lg:grid-cols-4 lg:gap-0 lg:divide-x lg:divide-line lg:py-9">
-        {data.items.map((item) => {
+    <section aria-label="Our promise" className="relative overflow-hidden py-12 lg:py-16">
+      {/* soft warm wash behind the cards */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(70%_80%_at_15%_0%,rgb(214_170_110/0.16),transparent_60%),radial-gradient(60%_70%_at_90%_100%,rgb(140_30_30/0.08),transparent_60%)]" />
+      <div className="container-x relative grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4 lg:gap-5">
+        {data.items.map((item, i) => {
           const Icon = ICONS[item.icon] ?? ShieldCheck;
           return (
-            <div key={item.title} className="grid content-start gap-3 lg:flex lg:gap-4 lg:px-7 lg:first:pl-0 lg:last:pr-0">
-              <Icon className="mt-0.5 h-6 w-6 shrink-0 text-accent" strokeWidth={1.4} />
-              <div>
-                <h3 className="font-medium">{item.title}</h3>
-                <p className="mt-1 text-[0.86rem] leading-relaxed text-ink-soft">{item.body}</p>
+            <div key={item.title} className="reveal grid" style={{ '--reveal-delay': `${i * 90}ms` } as React.CSSProperties}>
+            <div
+              data-tilt
+              className="promise-card group relative isolate flex items-start gap-4 overflow-hidden rounded-[1.4rem] border border-line bg-surface/80 p-6 shadow-[0_1px_0_rgb(255_255_255/0.8)_inset,0_18px_40px_-28px_rgb(20_17_14/0.35)] backdrop-blur-sm transition-shadow duration-500 hover:shadow-[0_1px_0_rgb(255_255_255/0.8)_inset,0_30px_60px_-30px_rgb(20_17_14/0.45)] max-sm:p-5 sm:grid sm:content-start lg:p-7"
+            >
+              <span aria-hidden className="tilt-glare" />
+              {/* big outlined number in the corner */}
+              <span aria-hidden className="promise-num pointer-events-none absolute -right-1 -top-4 select-none font-display text-[4rem] font-semibold sm:text-[5.5rem] leading-none">
+                {String(i + 1).padStart(2, '0')}
+              </span>
+              <span className="relative grid h-11 w-11 shrink-0 place-items-center sm:h-12 sm:w-12 rounded-2xl bg-accent/10 text-accent ring-1 ring-accent/15 transition-[background-color,color,transform] duration-500 [transform:translateZ(30px)] group-hover:rotate-[-8deg] group-hover:bg-accent group-hover:text-paper">
+                <Icon className="h-6 w-6" strokeWidth={1.5} />
+              </span>
+              <div className="relative grid gap-1.5 [transform:translateZ(20px)]">
+                <h3 className="text-[1.08rem] font-semibold leading-snug">{item.title}</h3>
+                <p className="text-[0.88rem] leading-relaxed text-ink-soft">{item.body}</p>
               </div>
+              <span aria-hidden className="absolute inset-x-6 bottom-0 h-[3px] origin-left scale-x-0 rounded-full bg-[linear-gradient(90deg,var(--color-accent),rgb(214_170_110))] transition-transform duration-700 ease-[var(--ease-out-soft)] group-hover:scale-x-100 lg:inset-x-7" />
+            </div>
             </div>
           );
         })}
