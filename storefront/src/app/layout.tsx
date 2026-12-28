@@ -4,6 +4,7 @@ import { ChatLauncher } from '@/components/chat/ChatLauncher';
 import { Footer } from '@/components/layout/Footer';
 import { Header } from '@/components/layout/Header';
 import { RevealObserver } from '@/components/motion';
+import { Tilt3D } from '@/components/motion/Tilt3D';
 import { CompareBar } from '@/components/product/CompareBar';
 import { Providers } from '@/components/providers';
 import { JsonLd } from '@/components/ui/JsonLd';
@@ -72,6 +73,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <CompareBar />
           <ChatLauncher />
           <RevealObserver />
+          <Tilt3D />
         </Providers>
         <JsonLd data={orgLd} />
       </body>

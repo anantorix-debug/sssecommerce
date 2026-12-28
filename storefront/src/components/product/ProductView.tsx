@@ -1,6 +1,7 @@
 'use client';
 
 import clsx from 'clsx';
+import Image from 'next/image';
 import { Banknote, Check, Heart, MapPin, Minus, Phone, Plus, RotateCcw, ShieldCheck, Truck, Wrench } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -113,6 +114,17 @@ export function ProductView({ product: p, params = NO_PARAMS }: { product: Produ
     return [...own, ...general].filter((m, i, arr) => arr.findIndex((x) => x.url === m.url) === i);
   }, [p.media, finishValue]);
 
+  // A small photo of the product in each finish (studio shot first), used as the swatch when every finish has one.
+  const swatchPhoto = useMemo(() => {
+    const out = new Map<string, (typeof p.media)[number]>();
+    for (const v of finishOption?.values ?? []) {
+      const own = p.media.filter((m) => m.optionValueId === v.id);
+      const pick = own.find((m) => m.role === 'GALLERY') ?? own[0];
+      if (pick) out.set(v.id, pick);
+    }
+    return finishOption && out.size === finishOption.values.length ? out : null;
+  }, [p.media, finishOption]);
+
   const isAvailable = (optionId: string, valueId: string) => {
     const trial = { ...selection, [optionId]: valueId };
     return p.variants.some((v) => Object.values(trial).every((id) => v.optionValueIds.includes(id)));
@@ -180,6 +192,23 @@ export function ProductView({ product: p, params = NO_PARAMS }: { product: Produ
                 {o.values.map((v) => {
                   const ok = isAvailable(o.id, v.id);
                   const active = selection[o.id] === v.id;
+                  const photo = isFinish ? swatchPhoto?.get(v.id) : undefined;
+                  if (photo) {
+                    return (
+                      <button
+                        key={v.id}
+                        onClick={() => setSelection((s) => ({ ...s, [o.id]: v.id }))}
+                        aria-pressed={active}
+                        aria-label={`${v.value}${ok ? '' : ', not available in this combination'}`}
+                        className={clsx('group grid w-[4.75rem] justify-items-center gap-1.5 text-center', !ok && 'opacity-40')}
+                      >
+                        <span className={clsx('relative block aspect-square w-full overflow-hidden rounded-lg border bg-white transition-[border-color,box-shadow]', active ? 'border-ink shadow-[0_0_0_1px_var(--color-ink)]' : 'border-line-strong group-hover:border-ink')}>
+                          <Image src={photo.url} alt="" fill sizes="80px" className="object-cover transition-transform duration-300 group-hover:scale-105" />
+                        </span>
+                        <span className={clsx('text-[0.72rem] leading-tight', active ? 'font-medium text-ink' : 'text-ink-soft')}>{v.value}</span>
+                      </button>
+                    );
+                  }
                   return isFinish ? (
                     <button
                       key={v.id}

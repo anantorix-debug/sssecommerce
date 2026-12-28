@@ -525,3 +525,13 @@
 
 /* The homepage has its own sign-up just above the footer, so the footer's copy steps aside there. */
 body:has(#home-newsletter) .footer-newsletter { display: none; }
+
+/* 3D showroom: a soft mirror of each piece on the floor (Chromium and Safari; others simply show none). */
+.showroom3d-card { -webkit-box-reflect: below 14px linear-gradient(transparent 62%, rgb(255 255 255 / 0.22)); }
+
+/* 3D tilt for cards marked data-tilt (driven by Tilt3D on pointer devices only). */
+[data-tilt] { transform: perspective(900px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) translateZ(0); transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); transform-style: preserve-3d; will-change: transform; }
+[data-tilt][data-tilting] { transition-duration: 0.12s; }
+[data-tilt] .tilt-glare { position: absolute; inset: 0; pointer-events: none; border-radius: inherit; opacity: 0; transition: opacity 0.3s; background: radial-gradient(circle at var(--glare-x, 50%) var(--glare-y, 50%), rgb(255 255 255 / 0.28), transparent 55%); mix-blend-mode: soft-light; z-index: 2; }
+[data-tilt][data-tilting] .tilt-glare { opacity: 1; }
+@media (prefers-reduced-motion: reduce), (hover: none) { [data-tilt] { transform: none !important; } [data-tilt] .tilt-glare { display: none; } }
