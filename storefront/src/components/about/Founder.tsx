@@ -6,8 +6,8 @@ export const FOUNDER = {
   photo: '/images/about/founder.jpg',
   width: 1050,
   height: 1400,
-  name: '',
-  role: '',
+  name: 'Yogeshwaran S',
+  role: 'Proprietor, SSS Furniture',
 };
 
 const FACTS = [
