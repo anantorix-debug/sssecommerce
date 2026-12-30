@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Image from 'next/image';
+import { DotVortex } from '@/components/about/DotVortex';
 import { FounderSection } from '@/components/about/Founder';
 import { ContentBlocks } from '@/components/content/Blocks';
 import { ButtonLink } from '@/components/ui/Button';
@@ -31,6 +32,7 @@ export default async function AboutPage() {
           </div>
         )}
       </section>
+      <DotVortex />
       <FounderSection />
       <section className="container-x grid gap-10 pb-10 pt-16 lg:grid-cols-12 lg:pt-24">
         <div className="lg:col-span-7 lg:col-start-4">
