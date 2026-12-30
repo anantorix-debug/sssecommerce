@@ -44,8 +44,8 @@ export function CategoryTiles({ data }: { data: { eyebrow?: string; title?: stri
             <Img
               image={c.image}
               alt=""
-              sizes={i === 0 ? '(min-width: 1024px) 50vw, 100vw' : '(min-width: 1024px) 25vw, 50vw'}
-              quality={i === 0 ? 85 : 75}
+              sizes={data.categories.length <= 2 ? '(min-width: 1440px) 1400px, 100vw' : i === 0 ? '(min-width: 1024px) 50vw, 100vw' : '(min-width: 1024px) 25vw, 50vw'}
+              quality={i === 0 || data.categories.length <= 2 ? 85 : 75}
               className="object-cover transition-[scale] duration-[1.2s] ease-[var(--ease-out-soft)] group-hover:scale-[1.06]"
             />
             <div className="absolute inset-0 -z-0 bg-[linear-gradient(180deg,rgb(10_9_8/0)_40%,rgb(10_9_8/0.72)_100%)] transition-opacity duration-500 group-hover:opacity-90" />
