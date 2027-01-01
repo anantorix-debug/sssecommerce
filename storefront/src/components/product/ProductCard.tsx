@@ -23,14 +23,17 @@ interface Props {
 }
 
 /** Product card: second image on hover, finish swatches swap the image, quick view, wishlist and compare. */
-export function ProductCard({ product: p, priority, sizes = '(min-width: 1280px) 25vw, (min-width: 768px) 33vw, 50vw', className, style, showCompare = true }: Props) {
+export function ProductCard({ product: p, priority, sizes = '(min-width: 1280px) 25vw, (min-width: 768px) 33vw, 50vw', className, style, showCompare = true, colours }: Props & { colours?: string[] }) {
   const { wishlist, toggleWishlist, compare, toggleCompare } = useSaved();
   const [swatch, setSwatch] = useState<number | null>(null);
   const [quick, setQuick] = useState(false);
   const closeQuick = useCallback(() => setQuick(false), []);
   const saved = wishlist.has(p.id);
   const comparing = compare.includes(p.id);
-  const active = swatch !== null ? p.swatches[swatch] : null;
+  // A colour filter on the page shows each piece in its first matching colour.
+  const filtered = colours?.length ? p.swatches.findIndex((x) => x.family && colours.includes(x.family)) : -1;
+  const shownSwatch = swatch ?? (filtered >= 0 ? filtered : null);
+  const active = shownSwatch !== null ? p.swatches[shownSwatch] : null;
   const image = active?.image ?? p.image;
   const href = `/products/${p.slug}${active ? `?finish=${encodeURIComponent(active.value)}` : ''}`;
 
@@ -127,8 +130,8 @@ export function ProductCard({ product: p, priority, sizes = '(min-width: 1280px)
                 onClick={() => setSwatch(swatch === i ? null : i)}
                 aria-label={s.value}
                 title={s.value}
-                aria-pressed={swatch === i}
-                className={clsx('h-[18px] w-[18px] rounded-full border border-black/10 ring-offset-2 ring-offset-paper transition-shadow', swatch === i && 'ring-1 ring-ink')}
+                aria-pressed={shownSwatch === i}
+                className={clsx('h-[18px] w-[18px] rounded-full border border-black/10 ring-offset-2 ring-offset-paper transition-shadow', shownSwatch === i && 'ring-1 ring-ink')}
                 style={{ background: s.hex ?? '#ddd' }}
               />
             ))}

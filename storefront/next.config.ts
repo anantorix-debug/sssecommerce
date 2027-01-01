@@ -10,7 +10,8 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://*.razorpay.com",
   "font-src 'self' data:",
-  "connect-src 'self' https://*.razorpay.com",
+  // blob: lets the 3D sofa model unpack its own embedded textures; it cannot reach any other site.
+  "connect-src 'self' blob: https://*.razorpay.com",
   "frame-src https://api.razorpay.com https://checkout.razorpay.com",
   "media-src 'self' blob:",
   "worker-src 'self' blob:",

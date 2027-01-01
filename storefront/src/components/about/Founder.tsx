@@ -10,7 +10,7 @@ export const FOUNDER = {
   role: 'Proprietor, SSS Furniture',
 };
 
-const FACTS = [
+export const FACTS = [
   { icon: MapPin, title: 'Made in Salem', body: 'Our furniture is made here in Salem, Tamil Nadu.' },
   { icon: Hammer, title: 'Made to order', body: 'Each piece is made for you after you order.' },
   { icon: ShieldCheck, title: 'Warranty included', body: 'Every piece comes with a written warranty.' },

@@ -14,6 +14,45 @@ import { Price, Stars } from '../ui/misc';
 import { Gallery } from './Gallery';
 import { ProductDetails } from './ProductDetails';
 
+/** What each fabric and cushion choice gives, shown under the picker when that choice is made. */
+const CHOICE_INFO: Record<string, Record<string, { title: string; body: string; points: string[] }>> = {
+  fabric: {
+    essential: {
+      title: 'Everyday woven fabric',
+      body: 'A tightly woven fabric made for daily family use.',
+      points: ['Good for everyday use', 'Easy to vacuum and brush clean', 'Lowest price of the three'],
+    },
+    luxe: {
+      title: 'Soft textured fabric',
+      body: 'A softer, richer weave with a plush hand feel and deeper colour.',
+      points: ['Softer to touch than Essential', 'Richer, deeper colour', 'Textured, premium look'],
+    },
+    premium: {
+      title: 'Performance fabric',
+      body: 'Our best fabric: made to handle spills and strong sunlight.',
+      points: ['Spills wipe off easily', 'Holds its colour in sunlight', 'Softest, most durable of the three'],
+    },
+  },
+  'cushion type': {
+    hard: { title: 'Firm cushions', body: 'Upright, supportive seating that keeps its shape for years.', points: ['Sits firm and upright', 'Best for long sitting and elders', 'Keeps its shape'] },
+    soft: { title: 'Soft cushions', body: 'Sinks in a little more for relaxed, lounge-style sitting.', points: ['Sinks in for lounging', 'Plush, relaxed feel', 'Best for movie nights'] },
+  },
+};
+
+/** Close-up texture per fabric; light grey, tinted to the chosen colour in the page. */
+const FABRIC_TEXTURE: Record<string, string> = {
+  essential: '/images/fabric/essential.webp',
+  luxe: '/images/fabric/luxe.webp',
+  premium: '/images/fabric/premium.webp',
+};
+const tinted = (name: string, hex: string | null | undefined): React.CSSProperties => ({
+  backgroundImage: `url(${FABRIC_TEXTURE[name]})`,
+  backgroundColor: hex ?? '#cbbfae',
+  backgroundBlendMode: 'multiply',
+  backgroundSize: 'cover',
+  backgroundPosition: 'center',
+});
+
 interface Availability {
   variantId: string;
   available: number;
@@ -125,6 +164,14 @@ export function ProductView({ product: p, params = NO_PARAMS }: { product: Produ
     return finishOption && out.size === finishOption.values.length ? out : null;
   }, [p.media, finishOption]);
 
+  /** Price change if this one choice is swapped, everything else kept as picked (0 when unknown). */
+  const priceDiff = (optionId: string, valueId: string) => {
+    if (!variant) return 0;
+    const want = { ...selection, [optionId]: valueId };
+    const other = p.variants.find((x) => Object.values(want).every((id) => x.optionValueIds.includes(id)));
+    return other ? other.price - variant.price : 0;
+  };
+
   const isAvailable = (optionId: string, valueId: string) => {
     const trial = { ...selection, [optionId]: valueId };
     return p.variants.some((v) => Object.values(trial).every((id) => v.optionValueIds.includes(id)));
@@ -180,6 +227,9 @@ export function ProductView({ product: p, params = NO_PARAMS }: { product: Produ
 
         {/* Options */}
         {p.options.map((o) => {
+          const isFabric = o.name.toLowerCase() === 'fabric';
+          const colourOpt = p.options.find((x) => x.values.some((v) => v.hex));
+          const colourHex = colourOpt?.values.find((v) => v.id === selection[colourOpt.id])?.hex;
           const isFinish = o.values.some((v) => v.hex);
           const chosen = o.values.find((v) => v.id === selection[o.id]);
           return (
@@ -192,6 +242,7 @@ export function ProductView({ product: p, params = NO_PARAMS }: { product: Produ
                 {o.values.map((v) => {
                   const ok = isAvailable(o.id, v.id);
                   const active = selection[o.id] === v.id;
+                  const extra = priceDiff(o.id, v.id);
                   const photo = isFinish ? swatchPhoto?.get(v.id) : undefined;
                   if (photo) {
                     return (
@@ -230,11 +281,36 @@ export function ProductView({ product: p, params = NO_PARAMS }: { product: Produ
                       title={ok ? undefined : 'Not available with the chosen finish'}
                       className={clsx('min-w-20 rounded-full border px-5 py-2.5 text-[0.88rem] transition-colors', active ? 'border-ink bg-ink text-paper' : 'border-line-strong hover:border-ink', !ok && 'cursor-not-allowed line-through opacity-40')}
                     >
+                      {isFabric && FABRIC_TEXTURE[v.value.toLowerCase()] && (
+                        <span aria-hidden className="-ml-2 mr-2 inline-block h-6 w-6 rounded-full align-middle ring-1 ring-black/10 transition-[background-color] duration-500" style={tinted(v.value.toLowerCase(), colourHex)} />
+                      )}
                       {v.value}
+                      {!active && extra !== 0 && <span className={clsx('ml-1.5 text-[0.74rem] tabular', 'text-muted')}>{extra > 0 ? '+' : '−'}{inr(Math.abs(extra))}</span>}
                     </button>
                   );
                 })}
               </div>
+              {chosen && CHOICE_INFO[o.name.toLowerCase()]?.[chosen.value.toLowerCase()] && (() => {
+                const info = CHOICE_INFO[o.name.toLowerCase()][chosen.value.toLowerCase()];
+                return (
+                  <div key={chosen.id} className={clsx('chapter-in mt-1 grid gap-2 rounded-2xl border border-line bg-surface p-4', isFabric && FABRIC_TEXTURE[chosen.value.toLowerCase()] && 'grid-cols-[6.5rem_minmax(0,1fr)] gap-x-4 sm:grid-cols-[8rem_minmax(0,1fr)]')}>
+                    {isFabric && FABRIC_TEXTURE[chosen.value.toLowerCase()] && (
+                      <div className="fabric-zoom row-span-3 aspect-square self-start overflow-hidden rounded-xl ring-1 ring-black/10">
+                        <div className="h-full w-full transition-[background-color] duration-500" style={tinted(chosen.value.toLowerCase(), colourHex)} />
+                      </div>
+                    )}
+                    <p className="text-[0.92rem] font-medium">{info.title}</p>
+                    <p className="text-[0.84rem] text-ink-soft">{info.body}</p>
+                    <ul className={clsx('grid gap-1.5 pt-1', !(isFabric && FABRIC_TEXTURE[chosen.value.toLowerCase()]) && 'sm:grid-cols-3')}>
+                      {info.points.map((pt) => (
+                        <li key={pt} className="flex items-start gap-1.5 text-[0.8rem] text-ink-soft">
+                          <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={2} /> {pt}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })()}
             </fieldset>
           );
         })}

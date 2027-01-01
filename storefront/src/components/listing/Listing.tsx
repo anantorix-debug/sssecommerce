@@ -30,7 +30,7 @@ const PRICE_BANDS = [
   { label: 'Above ₹80,000', min: 8_000_000, max: undefined },
 ];
 
-const FILTER_KEYS = ['brand', 'material', 'finish', 'seating', 'style', 'minPrice', 'maxPrice', 'maxWidth', 'inStock'];
+const FILTER_KEYS = ['brand', 'material', 'finish', 'colour', 'fabric', 'cushion', 'seating', 'style', 'minPrice', 'maxPrice', 'maxWidth', 'inStock'];
 
 /** Page links to show: first, last, and two either side of the current page; null marks a gap ("…"). */
 function pageWindow(current: number, count: number): (number | null)[] {
@@ -106,7 +106,7 @@ export function Listing({ data, base, emptyHint }: { data: ProductList; base: Re
 
   const chips = useMemo(() => {
     const out: { label: string; remove: () => void }[] = [];
-    for (const key of ['brand', 'material', 'finish', 'seating', 'style']) {
+    for (const key of ['brand', 'colour', 'fabric', 'cushion', 'material', 'finish', 'seating', 'style']) {
       for (const v of selected(key)) out.push({ label: v, remove: () => toggle(key, v) });
     }
     if (params.get('minPrice') || params.get('maxPrice')) {
@@ -123,10 +123,16 @@ export function Listing({ data, base, emptyHint }: { data: ProductList; base: Re
   const sort = params.get('sort') ?? (base.q ? 'relevance' : 'featured');
   const sorts = base.q ? [{ value: 'relevance', label: 'Most relevant' }, ...SORTS] : SORTS;
   const facets = data.facets;
+  // A filter with only one choice can't narrow anything, so it isn't offered.
+  const attributes = facets.attributes.filter((a) => a.values.length > 1 || selected(a.key).length > 0);
+  const colours = facets.colours ?? [];
+  const choices = (facets.choices ?? []).filter((c) => c.values.length > 1);
+  // With colour circles, a long list of shade names is noise.
+  const showFinishes = facets.finishes.length > 0 && (colours.length < 2 || facets.finishes.length <= 8);
   const brands = facets.brands ?? [];
   const shown = Math.min(100, Math.round(((data.page - 1) * data.pageSize + items.length) / Math.max(1, data.total) * 100));
   const filterPanels = (
-    <FacetPanels facets={facets} selected={selected} toggle={toggle} params={params} setValue={setValue} navigate={navigate} />
+    <FacetPanels facets={{ ...facets, attributes }} colours={colours} choices={choices} showFinishes={showFinishes} selected={selected} toggle={toggle} params={params} setValue={setValue} navigate={navigate} />
   );
 
   return (
@@ -140,7 +146,21 @@ export function Listing({ data, base, emptyHint }: { data: ProductList; base: Re
                 <BrandPanel brands={brands} selected={selected('brand')} toggle={(v) => toggle('brand', v)} />
               </Dropdown>
             )}
-            {facets.attributes.map((a) => (
+            {colours.length > 1 && (
+              <Dropdown label="Colour" count={selected('colour').length} wide>
+                <ColourGrid colours={colours} selected={selected('colour')} toggle={(v) => toggle('colour', v)} />
+              </Dropdown>
+            )}
+            {choices.map((c) => (
+              <Dropdown key={c.key} label={c.label} count={selected(c.key).length}>
+                <div className="grid gap-1">
+                  {c.values.map((v) => (
+                    <CheckRow key={v.value} label={v.value} count={v.count} checked={selected(c.key).includes(v.value)} onChange={() => toggle(c.key, v.value)} />
+                  ))}
+                </div>
+              </Dropdown>
+            ))}
+            {attributes.map((a) => (
               <Dropdown key={a.key} label={a.label} count={selected(a.key).length}>
                 <div className="grid max-h-80 gap-1 overflow-y-auto">
                   {a.values.map((v) => (
@@ -149,7 +169,7 @@ export function Listing({ data, base, emptyHint }: { data: ProductList; base: Re
                 </div>
               </Dropdown>
             ))}
-            {facets.finishes.length > 0 && (
+            {showFinishes && (
               <Dropdown label="Finish" count={selected('finish').length} wide>
                 <div className="grid max-h-80 grid-cols-2 gap-1 overflow-y-auto">
                   {facets.finishes.map((f) => (
@@ -221,7 +241,7 @@ export function Listing({ data, base, emptyHint }: { data: ProductList; base: Re
           <h2 className="sr-only">Products</h2>
           <div className="grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 md:grid-cols-3 xl:grid-cols-4">
             {items.map((p, i) => (
-              <ProductCard key={`${p.id}-${i}`} product={p} priority={i < 4} className={i < 4 ? undefined : 'reveal'} style={{ '--reveal-delay': `${(i % 4) * 70}ms` } as CSSProperties} />
+              <ProductCard key={`${p.id}-${i}`} product={p} colours={selected('colour')} priority={i < 4} className={i < 4 ? undefined : 'reveal'} style={{ '--reveal-delay': `${(i % 4) * 70}ms` } as CSSProperties} />
             ))}
           </div>
           </>
@@ -302,8 +322,11 @@ export function Listing({ data, base, emptyHint }: { data: ProductList; base: Re
   );
 }
 
-function FacetPanels({ facets, selected, toggle, params, setValue, navigate }: {
+function FacetPanels({ facets, colours, choices, showFinishes, selected, toggle, params, setValue, navigate }: {
   facets: ProductList['facets'];
+  colours: NonNullable<ProductList['facets']['colours']>;
+  choices: NonNullable<ProductList['facets']['choices']>;
+  showFinishes: boolean;
   selected: (k: string) => string[];
   toggle: (k: string, v: string) => void;
   params: URLSearchParams;
@@ -322,6 +345,28 @@ function FacetPanels({ facets, selected, toggle, params, setValue, navigate }: {
           </div>
         </details>
       )}
+      {colours.length > 1 && (
+        <details className="group py-2" open>
+          <summary className="flex cursor-pointer list-none items-center justify-between py-2 font-medium">
+            Colour <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="pb-3">
+            <ColourGrid colours={colours} selected={selected('colour')} toggle={(v) => toggle('colour', v)} />
+          </div>
+        </details>
+      )}
+      {choices.map((c) => (
+        <details key={c.key} className="group py-2" open={selected(c.key).length > 0}>
+          <summary className="flex cursor-pointer list-none items-center justify-between py-2 font-medium">
+            {c.label} <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="grid gap-1 pb-2">
+            {c.values.map((v) => (
+              <CheckRow key={v.value} label={v.value} count={v.count} checked={selected(c.key).includes(v.value)} onChange={() => toggle(c.key, v.value)} />
+            ))}
+          </div>
+        </details>
+      ))}
       {facets.attributes.map((a) => (
         <details key={a.key} className="group py-2" open={selected(a.key).length > 0}>
           <summary className="flex cursor-pointer list-none items-center justify-between py-2 font-medium">
@@ -335,7 +380,7 @@ function FacetPanels({ facets, selected, toggle, params, setValue, navigate }: {
           </div>
         </details>
       ))}
-      {facets.finishes.length > 0 && (
+      {showFinishes && (
         <details className="group py-2">
           <summary className="flex cursor-pointer list-none items-center justify-between py-2 font-medium">
             Finish <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
@@ -367,6 +412,27 @@ function FacetPanels({ facets, selected, toggle, params, setValue, navigate }: {
         In stock only
         <input type="checkbox" className="h-5 w-5 accent-[var(--color-accent)]" checked={Boolean(params.get('inStock'))} onChange={(e) => setValue('inStock', e.target.checked ? '1' : null)} />
       </label>
+    </div>
+  );
+}
+
+/** Colour families as round swatches, Urban Ladder style: tap to add or remove. */
+function ColourGrid({ colours, selected, toggle }: { colours: { value: string; hex: string; count: number }[]; selected: string[]; toggle: (v: string) => void }) {
+  return (
+    <div className="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-5">
+      {colours.map((c) => {
+        const on = selected.includes(c.value);
+        return (
+          <button key={c.value} type="button" onClick={() => toggle(c.value)} aria-pressed={on} className="group grid justify-items-center gap-1.5 text-center">
+            <span className={clsx('relative grid h-10 w-10 place-items-center rounded-full border border-black/10 ring-offset-2 ring-offset-paper transition-shadow', on ? 'ring-2 ring-ink' : 'group-hover:ring-1 group-hover:ring-line-strong')} style={{ background: c.hex }}>
+              {on && <span className="h-2.5 w-2.5 rounded-full bg-white shadow" />}
+            </span>
+            <span className={clsx('text-[0.74rem] leading-tight', on ? 'font-medium text-ink' : 'text-ink-soft')}>
+              {c.value} <span className="text-muted">{c.count}</span>
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }

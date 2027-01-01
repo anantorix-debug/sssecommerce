@@ -13,55 +13,45 @@ import { ScrollScene } from '../motion/ScrollScene';
 interface CategoryTile { name: string; slug: string; href: string; image: ImgData | null; count: number; fromPrice: number | null }
 
 /**
- * Bento grid of large photo tiles. Desktop: 4 columns, the first category takes a 2×2 block and the
- * last few widen so every row ends flush whatever the count. Phone: 2 columns, the first tile (and an
- * odd one out at the end) spans both. One or two categories get one wide band each.
+ * Expanding room panels: on wide screens the categories sit side by side as tall photo panels and the one
+ * you point at opens wide while the others narrow; the first is open until you point elsewhere.
+ * On phones they become a swipeable row of tall cards.
  */
-function bentoSpans(n: number) {
-  if (n <= 2) return Array.from({ length: n }, () => 'lg:col-span-4 lg:row-span-2 col-span-2 aspect-[16/10] lg:aspect-auto');
-  const wide = (4 - ((n + 3) % 4)) % 4; // widen this many tiles at the end so the last row fills
-  return Array.from({ length: n }, (_, i) => {
-    const phone = i === 0 || (i === n - 1 && (n - 1) % 2 === 1) ? 'col-span-2 aspect-[16/10]' : 'aspect-[4/5]';
-    const desk = i === 0 ? 'lg:col-span-2 lg:row-span-2' : i >= n - wide ? 'lg:col-span-2' : '';
-    return `${phone} lg:aspect-auto ${desk}`;
-  });
-}
-
 export function CategoryTiles({ data }: { data: { eyebrow?: string; title?: string; categories: CategoryTile[] } }) {
   if (!data.categories?.length) return null;
-  const spans = bentoSpans(data.categories.length);
+  const many = data.categories.length > 4;
   return (
-    <ScrollScene className="container-x pt-14 lg:pt-24" aria-label={data.title || 'Shop by category'}>
+    <ScrollScene className="container-x pb-16 pt-14 lg:pb-28 lg:pt-24" aria-label={data.title || 'Shop by category'}>
       <SectionHeader eyebrow={data.eyebrow} title={data.title || 'Shop by category'} className="reveal" action={<Link href="/shop" className="link-underline text-[0.92rem] font-medium">All furniture</Link>} />
-      <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-4 lg:mt-10 lg:grid-cols-4 lg:auto-rows-[clamp(15rem,19vw,19rem)] lg:gap-5">
+      <div
+        className={`group/acc reveal mt-8 -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:-mx-0 sm:px-0 lg:mt-10 lg:h-[min(72svh,40rem)] lg:gap-4 lg:overflow-visible lg:pb-0 ${many ? 'lg:flex-wrap' : ''}`}
+      >
         {data.categories.map((c, i) => (
           <Link
             key={c.slug}
             href={c.href}
             data-clip
-            className={`group relative isolate overflow-hidden rounded-[1.25rem] bg-paper-2 text-white outline-offset-4 ${spans[i]}`}
+            className={`group relative isolate aspect-[3/4] w-[78%] shrink-0 snap-center overflow-hidden rounded-[1.5rem] bg-ink text-white outline-offset-4 transition-[flex-grow] duration-[900ms] ease-[cubic-bezier(0.2,0.7,0.2,1)] sm:w-[46%] lg:aspect-auto lg:h-full lg:w-auto lg:min-w-0 lg:shrink lg:basis-0 ${
+              i === 0 ? 'lg:grow-[2.6] lg:group-hover/acc:grow lg:hover:!grow-[2.6]' : 'lg:grow lg:hover:grow-[2.6]'
+            }`}
           >
             <Img
               image={c.image}
               alt=""
-              sizes={data.categories.length <= 2 ? '(min-width: 1440px) 1400px, 100vw' : i === 0 ? '(min-width: 1024px) 50vw, 100vw' : '(min-width: 1024px) 25vw, 50vw'}
-              quality={i === 0 || data.categories.length <= 2 ? 85 : 75}
-              className="object-cover transition-[scale] duration-[1.2s] ease-[var(--ease-out-soft)] group-hover:scale-[1.06]"
+              sizes="(min-width: 1024px) 70vw, 80vw"
+              quality={85}
+              className="object-cover transition-[scale,filter] duration-[1.4s] ease-[var(--ease-out-soft)] group-hover:scale-[1.05] lg:brightness-[0.8] lg:group-hover:brightness-100"
             />
-            <div className="absolute inset-0 -z-0 bg-[linear-gradient(180deg,rgb(10_9_8/0)_40%,rgb(10_9_8/0.72)_100%)] transition-opacity duration-500 group-hover:opacity-90" />
-            <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4 sm:p-5 lg:p-6">
-              <div className="grid gap-1">
-                <p className={`font-display leading-[1.05] ${i === 0 ? 'text-[clamp(1.6rem,3vw,2.6rem)]' : 'text-[clamp(1.15rem,1.6vw,1.5rem)]'}`}>{c.name}</p>
-                <p className="text-[0.8rem] text-white/80 sm:text-[0.86rem]">
-                  {c.count} {c.count === 1 ? 'design' : 'designs'}
-                  {c.fromPrice ? ` · from ${inr(c.fromPrice)}` : ''}
-                </p>
-              </div>
-              <span
-                aria-hidden
-                className={`${i === 0 ? 'grid' : 'hidden sm:grid'} h-10 w-10 shrink-0 place-items-center rounded-full border border-white/40 bg-white/10 backdrop-blur-md transition-[background-color,color,rotate] duration-500 group-hover:-rotate-45 group-hover:bg-white group-hover:text-ink`}
-              >
-                <ArrowRight className="h-4 w-4" strokeWidth={1.8} />
+            <div className="absolute inset-0 bg-[linear-gradient(180deg,rgb(10_9_8/0.05)_30%,rgb(10_9_8/0.8)_100%)]" />
+            <span className="absolute left-5 top-5 font-display text-sm tracking-[0.2em] text-white/80 lg:left-7 lg:top-7">{String(i + 1).padStart(2, '0')}</span>
+            <div className="absolute inset-x-0 bottom-0 p-5 lg:p-8">
+              <p className="font-display text-[clamp(1.6rem,3.2vw,3.2rem)] leading-[0.95] tracking-tight">{c.name}</p>
+              <p className="mt-2 text-[0.86rem] text-white/80">
+                {c.count} {c.count === 1 ? 'design' : 'designs'}
+                {c.fromPrice ? ` · from ${inr(c.fromPrice)}` : ''}
+              </p>
+              <span className="mt-4 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-[0.82rem] font-semibold text-ink transition-all duration-500 lg:translate-y-3 lg:opacity-0 lg:group-hover:translate-y-0 lg:group-hover:opacity-100">
+                Explore {c.name.toLowerCase()} <ArrowRight className="h-4 w-4" strokeWidth={2} />
               </span>
             </div>
           </Link>

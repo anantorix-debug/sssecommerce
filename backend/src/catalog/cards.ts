@@ -1,3 +1,4 @@
+import { colourFamily } from './colour';
 import { Prisma } from '@prisma/client';
 
 export const mediaUrl = (key: string | null | undefined) => (key ? `/media/${key}` : null);
@@ -54,6 +55,7 @@ export function toProductCard(p: CardProduct) {
           id: v.id,
           value: v.value,
           hex: v.swatchHex,
+          family: colourFamily(v.swatchHex),
           image: toImg(p.media.find((m) => m.optionValueId === v.id)?.media, `${p.name} in ${v.value}`),
         }))
       : [],

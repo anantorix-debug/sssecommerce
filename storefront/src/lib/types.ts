@@ -17,7 +17,7 @@ export interface ProductCard {
   mrp: number | null;
   image: Img | null;
   hoverImage: Img | null;
-  swatches: { id: string; value: string; hex: string | null; image: Img | null }[];
+  swatches: { id: string; value: string; hex: string | null; family?: string | null; image: Img | null }[];
   material: string | null;
   ratingAvg: number;
   ratingCount: number;
@@ -37,6 +37,9 @@ export interface ProductList {
   facets: {
     attributes: { key: string; label: string; values: { value: string; count: number }[] }[];
     finishes: { value: string; hex: string | null; count: number }[];
+    /** Colour families (Blue, Grey…) and per-option choices such as Fabric; missing on older APIs. */
+    colours?: { value: string; hex: string; count: number }[];
+    choices?: { key: string; label: string; values: { value: string; count: number }[] }[];
     /** Missing only while an older API is still running. */
     brands?: { value: string; count: number }[];
     price: { min: number; max: number };

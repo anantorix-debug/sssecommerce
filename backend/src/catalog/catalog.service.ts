@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { notFound } from '../common/errors';
 import { PrismaService } from '../prisma/prisma.service';
 import { mediaUrl, productCardInclude, toImg, toProductCard } from './cards';
+import { colourFamily, FAMILIES } from './colour';
 
 export interface ProductQuery {
   category?: string;
@@ -12,6 +13,9 @@ export interface ProductQuery {
   brand?: string[];
   material?: string[];
   finish?: string[];
+  colour?: string[];
+  fabric?: string[];
+  cushion?: string[];
   seating?: string[];
   style?: string[];
   minPrice?: number;
@@ -207,6 +211,15 @@ export class CatalogService {
     }
     if (q.brand?.length) filters.push({ brand: { in: q.brand } });
     if (q.finish?.length) filters.push({ options: { some: { values: { some: { value: { in: q.finish } } } } } });
+    if (q.colour?.length) {
+      const swatches = await this.prisma.optionValue.findMany({ where: { swatchHex: { not: null } }, select: { id: true, swatchHex: true } });
+      const ids = swatches.filter((v) => q.colour!.includes(colourFamily(v.swatchHex) ?? '')).map((v) => v.id);
+      filters.push({ options: { some: { values: { some: { id: { in: ids } } } } } });
+    }
+    for (const [key, name] of [['fabric', 'Fabric'], ['cushion', 'Cushion type']] as const) {
+      const values = q[key];
+      if (values?.length) filters.push({ options: { some: { name: { equals: name, mode: 'insensitive' }, values: { some: { value: { in: values } } } } } });
+    }
     if (q.minPrice !== undefined || q.maxPrice !== undefined) {
       // Prices are 32-bit integers in the database; a larger number makes the query fail.
       const cap = (n: number) => Math.min(n, 2_147_483_647);
@@ -245,8 +258,22 @@ export class CatalogService {
       });
     }
 
+    const items = products.map(toProductCard);
+    // A chosen fabric changes the price, so cards show that fabric's lowest price.
+    if (q.fabric?.length && items.length) {
+      const vs = await this.prisma.variant.findMany({
+        where: { productId: { in: items.map((i) => i.id) }, active: true, optionValues: { some: { optionValue: { value: { in: q.fabric }, option: { name: { equals: 'Fabric', mode: 'insensitive' } } } } } },
+        select: { productId: true, price: true, mrp: true },
+        orderBy: { price: 'asc' },
+      });
+      for (const it of items) {
+        const v = vs.find((x) => x.productId === it.id);
+        if (v) Object.assign(it, { price: v.price, mrp: v.mrp ?? it.mrp });
+      }
+    }
+
     return {
-      items: products.map(toProductCard),
+      items,
       total,
       page: q.page,
       pageSize: q.pageSize,
@@ -259,8 +286,8 @@ export class CatalogService {
 
   private async facets(where: Prisma.ProductWhereInput) {
     const ids = (await this.prisma.product.findMany({ where, select: { id: true } })).map((p) => p.id);
-    if (!ids.length) return { attributes: [], finishes: [], brands: [], price: { min: 0, max: 0 } };
-    const [attrs, finishes, price, brands] = await Promise.all([
+    if (!ids.length) return { attributes: [], finishes: [], colours: [], choices: [], brands: [], price: { min: 0, max: 0 } };
+    const [attrs, finishes, price, brands, choiceRows] = await Promise.all([
       this.prisma.productAttribute.groupBy({
         by: ['key', 'label', 'value'],
         where: { productId: { in: ids }, filterable: true },
@@ -273,7 +300,27 @@ export class CatalogService {
       }),
       this.prisma.product.aggregate({ where: { id: { in: ids } }, _min: { minPrice: true }, _max: { minPrice: true } }),
       this.prisma.product.groupBy({ by: ['brand'], where: { id: { in: ids } }, _count: { _all: true } }),
+      this.prisma.optionValue.findMany({
+        where: { option: { productId: { in: ids }, name: { in: ['Fabric', 'Cushion type'], mode: 'insensitive' } } },
+        select: { value: true, sort: true, option: { select: { name: true, productId: true } } },
+        orderBy: { sort: 'asc' },
+      }),
     ]);
+    const colourMap = new Map<string, Set<string>>();
+    for (const f of finishes) {
+      const fam = colourFamily(f.swatchHex);
+      if (!fam) continue;
+      if (!colourMap.has(fam)) colourMap.set(fam, new Set());
+      colourMap.get(fam)!.add(f.option.productId);
+    }
+    const choiceMap = new Map<string, { key: string; label: string; values: Map<string, Set<string>> }>();
+    for (const c of choiceRows) {
+      const key = c.option.name.toLowerCase() === 'fabric' ? 'fabric' : 'cushion';
+      if (!choiceMap.has(key)) choiceMap.set(key, { key, label: key === 'fabric' ? 'Fabric' : 'Cushion type', values: new Map() });
+      const g = choiceMap.get(key)!;
+      if (!g.values.has(c.value)) g.values.set(c.value, new Set());
+      g.values.get(c.value)!.add(c.option.productId);
+    }
     const grouped = new Map<string, { key: string; label: string; values: { value: string; count: number }[] }>();
     for (const a of attrs) {
       if (!grouped.has(a.key)) grouped.set(a.key, { key: a.key, label: a.label, values: [] });
@@ -286,6 +333,8 @@ export class CatalogService {
     }
     return {
       attributes: [...grouped.values()],
+      colours: Object.keys(FAMILIES).filter((f) => colourMap.has(f)).map((f) => ({ value: f, hex: FAMILIES[f], count: colourMap.get(f)!.size })),
+      choices: [...choiceMap.values()].map((g) => ({ key: g.key, label: g.label, values: [...g.values].map(([value, set]) => ({ value, count: set.size })) })),
       finishes: [...finishMap.values()].map((f) => ({ value: f.value, hex: f.hex, count: f.products.size })).sort((a, b) => b.count - a.count),
       // Filters travel in the URL as comma lists, so a brand with a comma in its name can't be offered.
       brands: brands
